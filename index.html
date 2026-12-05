@@ -6,124 +6,379 @@
 <title>Fire Messenger</title>
 <link rel="icon" href="fireicon.png" type="image/png">
 <style>
+:root {
+    --bg-body: #eef1f5;
+    --bg-surface: #ffffff;
+    --bg-surface-alt: #f4f6f9;
+    --bg-input: #f4f6f9;
+    --text-main: #1f2937;
+    --text-muted: #6b7280;
+    --text-inverse: #ffffff;
+    --border-color: #e2e6ec;
+    --accent: #ff4e4e;
+    --accent-hover: #e03a3a;
+    --header-bg: #ffffff;
+    --nav-bg: #ffffff;
+    --nav-active-bg: var(--accent);
+    --nav-active-text: #ffffff;
+    --message-own-bg: var(--accent);
+    --message-own-text: #ffffff;
+    --message-other-bg: #ffffff;
+    --message-other-text: #1f2937;
+    --chat-wallpaper: #eef1f5;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.05);
+    --shadow-md: 0 4px 12px rgba(0,0,0,.07);
+}
+body.theme-dark {
+    --bg-body: #111418;
+    --bg-surface: #1c2027;
+    --bg-surface-alt: #232830;
+    --bg-input: #232830;
+    --text-main: #e6e8ec;
+    --text-muted: #9aa1ac;
+    --border-color: #2e343d;
+    --accent: #ff6b6b;
+    --accent-hover: #ff5252;
+    --header-bg: #1c2027;
+    --nav-bg: #1c2027;
+    --nav-active-bg: var(--accent);
+    --nav-active-text: #ffffff;
+    --message-own-bg: var(--accent);
+    --message-own-text: #ffffff;
+    --message-other-bg: #232830;
+    --message-other-text: #e6e8ec;
+    --chat-wallpaper: #111418;
+}
+
 * { box-sizing: border-box; }
-body { font-family: Arial, Helvetica, sans-serif; margin: 0; background: #f4f4f4; color: #333; height: 100vh; display: flex; flex-direction: column; }
-#preloader { position: fixed; top:0; left:0; width:100%; height:100%; z-index:9999; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#ff0000,#ff8c00,#ffd700,#ff4500,#ff0000); background-size:400% 400%; animation:gradientShift 3s ease infinite; transition:opacity .6s,visibility .6s; }
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, Helvetica, sans-serif;
+    margin: 0; background: var(--bg-body); color: var(--text-main);
+    height: 100vh; display: flex; flex-direction: column;
+    transition: background .25s, color .25s;
+}
+
+#preloader { position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#ff0000,#ff8c00,#ffd700,#ff4500,#ff0000); background-size:400% 400%; animation:gradientShift 3s ease infinite; transition:opacity .5s,visibility .5s; }
 #preloader.hidden { opacity:0; visibility:hidden; }
 @keyframes gradientShift { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
-.fire-text { font-size:clamp(60px,15vw,150px); font-weight:bold; text-transform:uppercase; letter-spacing:10px; background:linear-gradient(90deg,#fff,#ffe066,#ff4e4e,#ff8c00,#fff); background-size:300% auto; -webkit-background-clip:text; background-clip:text; color:transparent; animation:textShimmer 2.5s linear infinite; filter:drop-shadow(0 0 20px rgba(255,200,0,.7)); padding:0 20px; }
+.fire-text { font-size:clamp(60px,15vw,150px); font-weight:800; text-transform:uppercase; letter-spacing:12px; background:linear-gradient(90deg,#fff,#ffe066,#ff4e4e,#ff8c00,#fff); background-size:300% auto; -webkit-background-clip:text; background-clip:text; color:transparent; animation:textShimmer 2.5s linear infinite; filter:drop-shadow(0 0 25px rgba(255,200,0,.6)); padding:0 20px; }
 @keyframes textShimmer { to{background-position:300% center} }
 
-header { background:#ec9d42; color:#fff; padding:12px 20px; display:flex; justify-content:space-between; align-items:center; }
-header h1 { margin:0; font-size:20px; }
-header .user-info { font-size:14px; display:flex; align-items:center; gap:10px; }
-header .user-info button { background:#ff4e4e; color:#fff; border:none; padding:6px 12px; border-radius:4px; cursor:pointer; font-size:13px; }
+header {
+    background: var(--header-bg); color: var(--text-main);
+    padding: 14px 24px; display:flex; justify-content:space-between; align-items:center;
+    border-bottom: 1px solid var(--border-color); box-shadow: var(--shadow-sm);
+    transition: background .25s, border-color .25s;
+}
+header h1 { margin:0; font-size:19px; font-weight:700; letter-spacing:.3px; }
+header .user-info { font-size:14px; display:flex; align-items:center; gap:12px; color: var(--text-muted); }
+header .user-info span { font-weight:600; color: var(--text-main); }
+header .user-info button {
+    background: var(--accent); color:#fff; border:none; padding:7px 14px;
+    border-radius:8px; cursor:pointer; font-size:13px; font-weight:600;
+    transition: background .2s, transform .1s;
+}
+header .user-info button:hover { background: var(--accent-hover); }
+header .user-info button:active { transform: scale(.97); }
 
-nav { background:#ff4e4e; display:flex; justify-content:center; padding:0; }
-nav a { color:#fff; text-decoration:none; padding:12px 24px; cursor:pointer; transition:background .2s; font-size:15px; }
-nav a:hover { background:rgba(255,255,255,.15); }
-nav a.active { background:#fff; color:#ff4e4e; font-weight:bold; }
+nav {
+    background: var(--nav-bg); display:flex; justify-content:center;
+    border-bottom: 1px solid var(--border-color); gap:4px; padding: 6px 12px;
+    transition: background .25s, border-color .25s;
+}
+nav a {
+    color: var(--text-muted); text-decoration:none; padding:9px 18px;
+    cursor:pointer; font-size:14px; font-weight:600; border-radius:8px;
+    transition: background .2s, color .2s;
+}
+nav a:hover { background: var(--bg-surface-alt); color: var(--text-main); }
+nav a.active { background: var(--nav-active-bg); color: var(--nav-active-text); }
 
-main { flex:1; display:flex; overflow:hidden; padding:15px; max-width:1000px; width:100%; margin:0 auto; }
+main { flex:1; display:flex; overflow:hidden; padding:16px; max-width:1100px; width:100%; margin:0 auto; }
 .page { display:none; width:100%; flex-direction:column; }
-.page.active { display:flex; }
+.page.active { display:flex; animation: fadeIn .25s ease; }
+@keyframes fadeIn { from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:none} }
 
-.layout { display:flex; flex:1; gap:15px; min-height:0; }
-.sidebar { width:280px; background:#fff; border-radius:8px; overflow-y:auto; display:flex; flex-direction:column; }
-.sidebar h3 { padding:12px 15px; margin:0; background:#f0f0f0; font-size:14px; text-transform:uppercase; color:#666; border-radius:8px 8px 0 0; }
+.layout { display:flex; flex:1; gap:16px; min-height:0; }
+.sidebar {
+    width: 300px; background: var(--bg-surface); border-radius: 12px;
+    overflow-y: auto; display:flex; flex-direction:column;
+    box-shadow: var(--shadow-sm); border: 1px solid var(--border-color);
+    transition: background .25s, border-color .25s;
+}
+.sidebar h3 {
+    padding: 14px 18px; margin:0; background: var(--bg-surface-alt);
+    font-size:12px; text-transform:uppercase; letter-spacing:.8px;
+    color: var(--text-muted); font-weight:700; border-radius:12px 12px 0 0;
+    border-bottom: 1px solid var(--border-color);
+}
 .chat-list { list-style:none; padding:0; margin:0; flex:1; overflow-y:auto; }
-.chat-item { padding:12px 15px; border-bottom:1px solid #eee; cursor:pointer; }
-.chat-item:hover { background:#f9f9f9; }
-.chat-item.active { background:#fff3e0; border-left:3px solid #ff4e4e; }
-.chat-item .chat-name { font-weight:bold; font-size:14px; }
-.chat-item .chat-preview { font-size:12px; color:#888; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px; }
+.chat-item {
+    padding: 12px 16px; border-bottom: 1px solid var(--border-color);
+    cursor:pointer; transition: background .15s; display:flex; align-items:center; gap:12px;
+}
+.chat-item:hover { background: var(--bg-surface-alt); }
+.chat-item.active { background: var(--bg-surface-alt); border-left:3px solid var(--accent); padding-left:13px; }
+.chat-item .chat-avatar {
+    width:42px; height:42px; border-radius:12px;
+    background: linear-gradient(135deg, var(--accent), var(--header-bg));
+    color:#fff; display:flex; align-items:center; justify-content:center;
+    font-weight:700; font-size:16px; flex-shrink:0; box-shadow: var(--shadow-sm);
+}
+.chat-item .chat-info { flex:1; min-width:0; }
+.chat-item .chat-name { font-weight:600; font-size:14px; margin-bottom:2px; }
+.chat-item .chat-preview { font-size:12px; color: var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
-.chat-area { flex:1; display:flex; flex-direction:column; background:#fff; border-radius:8px; overflow:hidden; min-width:0; }
-.chat-header { padding:12px 15px; background:#f0f0f0; font-weight:bold; font-size:15px; border-bottom:1px solid #ddd; display:flex; justify-content:space-between; align-items:center; }
-.chat-header .chat-sub { font-size:12px; color:#888; font-weight:normal; }
-.messages { flex:1; overflow-y:auto; padding:15px; display:flex; flex-direction:column; gap:10px; background:#f9f9f9; }
-.message { max-width:75%; padding:8px 12px; border-radius:12px; line-height:1.4; word-wrap:break-word; }
-.message.own { align-self:flex-end; background:#ff4e4e; color:#fff; border-bottom-right-radius:4px; }
-.message.other { align-self:flex-start; background:#e9e9eb; color:#333; border-bottom-left-radius:4px; }
-.message .sender { font-size:12px; font-weight:bold; margin-bottom:2px; opacity:.8; }
-.message .time { font-size:10px; opacity:.6; text-align:right; margin-top:2px; }
-.chat-input { display:flex; padding:10px; background:#fff; border-top:1px solid #ddd; }
-.chat-input input { flex:1; padding:10px 14px; border:1px solid #ccc; border-radius:20px; outline:none; font-size:14px; }
-.chat-input button { margin-left:10px; padding:10px 20px; background:#ff4e4e; color:#fff; border:none; border-radius:20px; cursor:pointer; font-size:14px; }
-.chat-input button:hover { background:#e03a3a; }
+.chat-area {
+    flex:1; display:flex; flex-direction:column;
+    background: var(--bg-surface); border-radius: 12px; overflow:hidden;
+    box-shadow: var(--shadow-sm); border: 1px solid var(--border-color);
+    min-width:0; transition: background .25s, border-color .25s;
+}
+.chat-header {
+    padding: 14px 18px; background: var(--bg-surface-alt);
+    font-weight:600; font-size:15px; border-bottom:1px solid var(--border-color);
+    display:flex; justify-content:space-between; align-items:center;
+}
+.chat-header .chat-header-left { display:flex; align-items:center; gap:12px; min-width:0; }
+.chat-header .group-avatar {
+    width:40px; height:40px; border-radius:12px;
+    background: linear-gradient(135deg, var(--accent), var(--header-bg));
+    color:#fff; display:flex; align-items:center; justify-content:center;
+    font-weight:700; font-size:16px; flex-shrink:0;
+}
+.chat-header .title-block { min-width:0; }
+.chat-header .title-block .title { font-size:15px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.chat-header .chat-sub { font-size:12px; color: var(--text-muted); font-weight:500; }
+
+.messages {
+    flex:1; overflow-y:auto; padding: 20px; display:flex; flex-direction:column; gap:10px;
+    background: var(--chat-wallpaper); transition: background .25s;
+}
+.message {
+    max-width:70%; padding: 10px 14px; border-radius: 16px; line-height:1.45;
+    word-wrap:break-word; box-shadow: var(--shadow-sm); font-size:14px;
+    animation: msgIn .2s ease;
+}
+@keyframes msgIn { from{opacity:0; transform:translateY(4px)} to{opacity:1; transform:none} }
+.message.own { align-self:flex-end; background: var(--message-own-bg); color: var(--message-own-text); border-bottom-right-radius:6px; }
+.message.other { align-self:flex-start; background: var(--message-other-bg); color: var(--message-other-text); border-bottom-left-radius:6px; }
+.message .sender { font-size:12px; font-weight:700; margin-bottom:3px; opacity:.85; }
+.message .time { font-size:10px; opacity:.6; text-align:right; margin-top:3px; }
+
+.chat-input {
+    display:flex; padding: 12px; gap:10px;
+    background: var(--bg-surface); border-top:1px solid var(--border-color);
+    transition: background .25s, border-color .25s;
+}
+.chat-input input {
+    flex:1; padding: 12px 18px; border:1px solid var(--border-color); border-radius:24px;
+    outline:none; font-size:14px; background: var(--bg-input); color: var(--text-main);
+    transition: border-color .2s, background .25s, color .25s;
+}
+.chat-input input:focus { border-color: var(--accent); }
+.chat-input button {
+    padding: 12px 24px; background: var(--accent); color:#fff; border:none;
+    border-radius:24px; cursor:pointer; font-size:14px; font-weight:600;
+    transition: background .2s, transform .1s;
+}
+.chat-input button:hover { background: var(--accent-hover); }
+.chat-input button:active { transform: scale(.97); }
 .chat-input button:disabled, .chat-input input:disabled { opacity:.5; cursor:not-allowed; }
 
-.empty-chat { flex:1; display:flex; align-items:center; justify-content:center; color:#999; font-size:15px; text-align:center; padding:20px; }
+.empty-chat {
+    flex:1; display:flex; align-items:center; justify-content:center;
+    color: var(--text-muted); font-size:15px; text-align:center; padding:30px;
+    background: var(--chat-wallpaper); border-radius: 0 0 12px 12px;
+}
 
-.search-box { padding:12px; border-bottom:1px solid #eee; }
-.search-box input { width:100%; padding:10px; border:1px solid #ccc; border-radius:5px; font-size:14px; }
-.search-results { padding:0; margin:0; list-style:none; max-height:300px; overflow-y:auto; }
-.search-result { padding:10px 12px; border-bottom:1px solid #eee; display:flex; justify-content:space-between; align-items:center; }
-.search-result .info { font-size:13px; }
-.search-result .info .email { color:#888; font-size:12px; }
-.search-result button { background:#ff4e4e; color:#fff; border:none; padding:5px 10px; border-radius:4px; cursor:pointer; font-size:12px; }
-.search-result button:hover { background:#e03a3a; }
-.search-result button:disabled { background:#ccc; cursor:not-allowed; }
+.search-box { padding: 14px 16px; border-bottom:1px solid var(--border-color); }
+.search-box input {
+    width:100%; padding: 11px 16px; border:1px solid var(--border-color);
+    border-radius: 10px; font-size:14px; background: var(--bg-input); color: var(--text-main);
+    outline:none; transition: border-color .2s;
+}
+.search-box input:focus { border-color: var(--accent); }
+
+.search-results { padding:0; margin:0; list-style:none; max-height:320px; overflow-y:auto; }
+.search-result {
+    padding: 12px 16px; border-bottom:1px solid var(--border-color);
+    display:flex; justify-content:space-between; align-items:center; gap:10px;
+}
+.search-result .info { font-size:13px; display:flex; align-items:center; gap:12px; min-width:0; }
+.search-result .info .mini-avatar {
+    width:36px; height:36px; border-radius:10px;
+    background: linear-gradient(135deg, var(--accent), var(--header-bg));
+    color:#fff; display:flex; align-items:center; justify-content:center;
+    font-weight:700; font-size:14px; flex-shrink:0;
+}
+.search-result .info .email { color: var(--text-muted); font-size:12px; }
+.search-result button {
+    background: var(--accent); color:#fff; border:none; padding:7px 14px;
+    border-radius:8px; cursor:pointer; font-size:12px; font-weight:600;
+    transition: background .2s;
+}
+.search-result button:hover { background: var(--accent-hover); }
+.search-result button:disabled { background:#c7cbd2; cursor:not-allowed; color:#fff; }
 
 .friend-list { list-style:none; padding:0; margin:0; }
-.friend-item { padding:10px 15px; border-bottom:1px solid #eee; cursor:pointer; display:flex; justify-content:space-between; align-items:center; }
-.friend-item:hover { background:#f9f9f9; }
-.friend-item .name { font-size:14px; font-weight:bold; }
-.friend-item .email { font-size:12px; color:#888; }
+.friend-item {
+    padding: 12px 16px; border-bottom:1px solid var(--border-color);
+    cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:10px;
+    transition: background .15s;
+}
+.friend-item:hover { background: var(--bg-surface-alt); }
+.friend-item .left { display:flex; align-items:center; gap:12px; min-width:0; }
+.friend-item .mini-avatar {
+    width:36px; height:36px; border-radius:10px;
+    background: linear-gradient(135deg, var(--accent), var(--header-bg));
+    color:#fff; display:flex; align-items:center; justify-content:center;
+    font-weight:700; font-size:14px; flex-shrink:0;
+}
+.friend-item .name { font-size:14px; font-weight:600; }
+.friend-item .email { font-size:12px; color: var(--text-muted); }
 
-.modal-overlay { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,.5); z-index:1000; display:none; align-items:center; justify-content:center; }
+.modal-overlay {
+    position:fixed; inset:0; background:rgba(15,20,30,.55); z-index:1000;
+    display:none; align-items:center; justify-content:center; padding:16px;
+    backdrop-filter: blur(3px);
+}
 .modal-overlay.active { display:flex; }
-.modal { background:#fff; border-radius:8px; padding:20px; width:90%; max-width:400px; max-height:80vh; overflow-y:auto; }
-.modal h3 { margin-top:0; }
-.modal .friend-check { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid #eee; }
-.modal .friend-check input { width:auto; }
-.modal-actions { display:flex; gap:10px; margin-top:15px; }
-.modal-actions button { flex:1; padding:10px; border:none; border-radius:5px; cursor:pointer; font-size:14px; }
-.btn-primary { background:#ff4e4e; color:#fff; }
-.btn-primary:hover { background:#e03a3a; }
-.btn-secondary { background:#888; color:#fff; }
-.btn-secondary:hover { background:#666; }
-.btn-danger { background:#b00; color:#fff; }
-.btn-danger:hover { background:#900; }
+.modal {
+    background: var(--bg-surface); border-radius:14px; padding:24px;
+    width:100%; max-width:420px; max-height:85vh; overflow-y:auto;
+    box-shadow: var(--shadow-md); border:1px solid var(--border-color);
+    animation: fadeIn .2s ease;
+}
+.modal h3 { margin-top:0; font-size:18px; }
+.modal .friend-check {
+    display:flex; align-items:center; gap:10px; padding:10px 0;
+    border-bottom:1px solid var(--border-color); cursor:pointer;
+}
+.modal .friend-check input { width:auto; accent-color: var(--accent); }
+.modal-actions { display:flex; gap:10px; margin-top:18px; }
+.modal-actions button {
+    flex:1; padding:11px; border:none; border-radius:9px; cursor:pointer;
+    font-size:14px; font-weight:600; transition: background .2s;
+}
+.btn-primary { background: var(--accent); color:#fff; }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-secondary { background: var(--bg-surface-alt); color: var(--text-main); border:1px solid var(--border-color); }
+.btn-secondary:hover { background: var(--border-color); }
+.btn-danger { background:#b91c1c; color:#fff; }
+.btn-danger:hover { background:#991b1b; }
 
-.auth-box { max-width:360px; margin:30px auto; background:#fff; padding:25px; border-radius:8px; box-shadow:0 4px 14px rgba(0,0,0,.08); }
-.auth-box h2 { text-align:center; margin-top:0; }
-.auth-box label { display:block; margin:10px 0 4px; font-size:14px; }
-.auth-box input { width:100%; padding:10px; border:1px solid #ccc; border-radius:5px; font-size:14px; }
-.auth-box button { width:100%; margin-top:16px; padding:11px; background:#ff4e4e; color:#fff; border:none; border-radius:5px; font-size:15px; cursor:pointer; }
-.auth-box button:hover { background:#e03a3a; }
-.auth-box .switch { text-align:center; margin-top:14px; font-size:14px; }
-.auth-box .switch a { color:#ff4e4e; cursor:pointer; }
-.auth-msg { margin-top:12px; text-align:center; font-size:14px; min-height:18px; }
-.auth-msg.error { color:#c00; }
-.auth-msg.ok { color:#080; }
+.auth-box {
+    max-width:380px; margin:30px auto; background: var(--bg-surface); padding:28px;
+    border-radius:14px; box-shadow: var(--shadow-md); border:1px solid var(--border-color);
+    animation: fadeIn .25s ease;
+}
+.auth-box h2 { text-align:center; margin-top:0; font-size:22px; }
+.auth-box label { display:block; margin:14px 0 6px; font-size:13px; font-weight:600; color: var(--text-muted); }
+.auth-box input {
+    width:100%; padding:12px 14px; border:1px solid var(--border-color); border-radius:9px;
+    font-size:14px; background: var(--bg-input); color: var(--text-main); outline:none;
+    transition: border-color .2s;
+}
+.auth-box input:focus { border-color: var(--accent); }
+.auth-box button {
+    width:100%; margin-top:20px; padding:13px; background: var(--accent); color:#fff;
+    border:none; border-radius:9px; font-size:15px; font-weight:700; cursor:pointer;
+    transition: background .2s, transform .1s;
+}
+.auth-box button:hover { background: var(--accent-hover); }
+.auth-box button:active { transform: scale(.98); }
+.auth-box .switch { text-align:center; margin-top:16px; font-size:14px; color: var(--text-muted); }
+.auth-box .switch a { color: var(--accent); cursor:pointer; font-weight:600; }
+.auth-msg { margin-top:14px; text-align:center; font-size:14px; min-height:18px; }
+.auth-msg.error { color:#dc2626; }
+.auth-msg.ok { color:#16a34a; }
 
-.profile-wrap { max-width:560px; margin:0 auto; background:#fff; padding:25px; border-radius:8px; box-shadow:0 4px 14px rgba(0,0,0,.08); overflow-y:auto; }
-.profile-tabs { display:flex; gap:8px; border-bottom:2px solid #eee; margin-bottom:20px; flex-wrap:wrap; }
-.profile-tabs button { background:none; border:none; padding:10px 16px; cursor:pointer; font-size:15px; color:#666; border-bottom:3px solid transparent; }
-.profile-tabs button:hover { color:#ff4e4e; }
-.profile-tabs button.active { color:#ff4e4e; font-weight:bold; border-bottom-color:#ff4e4e; }
+.profile-wrap {
+    max-width:600px; margin:0 auto; background: var(--bg-surface); padding:28px;
+    border-radius:14px; box-shadow: var(--shadow-md); border:1px solid var(--border-color);
+    overflow-y:auto; width:100%;
+}
+.profile-avatar {
+    width:90px; height:90px; border-radius:24px;
+    background: linear-gradient(135deg, var(--accent), var(--header-bg));
+    color:#fff; display:flex; align-items:center; justify-content:center;
+    font-size:38px; font-weight:700; margin-bottom:20px; box-shadow: var(--shadow-md);
+}
+.profile-tabs {
+    display:flex; gap:6px; border-bottom:2px solid var(--border-color);
+    margin-bottom:22px; flex-wrap:wrap;
+}
+.profile-tabs button {
+    background:none; border:none; padding:11px 16px; cursor:pointer;
+    font-size:14px; font-weight:600; color: var(--text-muted);
+    border-bottom:3px solid transparent; transition: color .2s, border-color .2s;
+}
+.profile-tabs button:hover { color: var(--accent); }
+.profile-tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
 .profile-tab { display:none; }
-.profile-tab.active { display:block; }
-.profile-info-row { margin:10px 0; font-size:15px; }
-.profile-info-row b { color:#444; }
-.profile-avatar { width:70px; height:70px; border-radius:50%; background:linear-gradient(135deg,#ff4e4e,#ec9d42); color:#fff; display:flex; align-items:center; justify-content:center; font-size:28px; font-weight:bold; margin-bottom:15px; }
-.profile-field { margin:12px 0; }
-.profile-field label { display:block; font-size:14px; margin-bottom:4px; color:#444; }
-.profile-field input { width:100%; padding:10px; border:1px solid #ccc; border-radius:5px; font-size:14px; }
-.btn-primary-sm { padding:11px 18px; background:#ff4e4e; color:#fff; border:none; border-radius:5px; font-size:15px; cursor:pointer; }
-.btn-primary-sm:hover { background:#e03a3a; }
-.btn-secondary-sm { padding:11px 18px; background:#888; color:#fff; border:none; border-radius:5px; font-size:15px; cursor:pointer; }
-.btn-secondary-sm:hover { background:#666; }
-.btn-danger-sm { padding:11px 18px; background:#b00; color:#fff; border:none; border-radius:5px; font-size:15px; cursor:pointer; }
-.btn-danger-sm:hover { background:#900; }
-.profile-msg { font-size:14px; margin-top:10px; min-height:18px; }
-.profile-msg.error { color:#c00; }
-.profile-msg.ok { color:#080; }
-.danger-zone { border:1px solid #f5c2c2; background:#fff5f5; padding:15px; border-radius:6px; margin-top:15px; }
-.danger-zone h4 { margin:0 0 8px; color:#b00; }
+.profile-tab.active { display:block; animation: fadeIn .2s ease; }
+.profile-info-row {
+    margin: 12px 0; font-size:14px; padding: 12px 16px;
+    background: var(--bg-surface-alt); border-radius:9px;
+    display:flex; justify-content:space-between; gap:10px;
+}
+.profile-info-row b { color: var(--text-muted); font-weight:600; }
+.profile-field { margin: 14px 0; }
+.profile-field label { display:block; font-size:13px; margin-bottom:6px; color: var(--text-muted); font-weight:600; }
+.profile-field input, .profile-field select {
+    width:100%; padding:11px 14px; border:1px solid var(--border-color);
+    border-radius:9px; font-size:14px; background: var(--bg-input); color: var(--text-main);
+    outline:none; transition: border-color .2s;
+}
+.profile-field input:focus, .profile-field select:focus { border-color: var(--accent); }
+.btn-primary-sm, .btn-secondary-sm, .btn-danger-sm {
+    padding:12px 20px; border:none; border-radius:9px; font-size:14px; font-weight:600;
+    cursor:pointer; transition: background .2s, transform .1s;
+}
+.btn-primary-sm { background: var(--accent); color:#fff; }
+.btn-primary-sm:hover { background: var(--accent-hover); }
+.btn-secondary-sm { background: var(--bg-surface-alt); color: var(--text-main); border:1px solid var(--border-color); }
+.btn-secondary-sm:hover { background: var(--border-color); }
+.btn-danger-sm { background:#b91c1c; color:#fff; }
+.btn-danger-sm:hover { background:#991b1b; }
+.profile-msg { font-size:13px; margin-top:10px; min-height:18px; }
+.profile-msg.error { color:#dc2626; }
+.profile-msg.ok { color:#16a34a; }
+.danger-zone {
+    border:1px solid #fca5a5; background:#fef2f2; padding:18px;
+    border-radius:12px; margin-top:18px;
+}
+body.theme-dark .danger-zone { background:#2a1515; border-color:#7f1d1d; }
+.danger-zone h4 { margin:0 0 8px; color:#b91c1c; font-size:15px; }
+body.theme-dark .danger-zone h4 { color:#fca5a5; }
 
-footer { background:#ec9d42; color:#fff; text-align:center; padding:10px; font-size:13px; }
+.theme-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap:12px; margin:12px 0; }
+.theme-option {
+    border:2px solid var(--border-color); border-radius:10px; padding:14px;
+    cursor:pointer; text-align:center; font-size:14px; font-weight:600;
+    transition: border-color .2s, background .2s;
+}
+.theme-option:hover { border-color: var(--accent); }
+.theme-option.selected { border-color: var(--accent); background: var(--bg-surface-alt); }
+
+footer {
+    background: var(--header-bg); color: var(--text-muted); text-align:center;
+    padding:12px; font-size:13px; border-top:1px solid var(--border-color);
+    transition: background .25s, color .25s;
+}
+
+@media (max-width: 768px) {
+    main { padding: 8px; }
+    .layout { flex-direction: column; gap: 10px; }
+    .sidebar { width: 100%; max-height: 240px; }
+    .chat-area { min-height: 360px; }
+    header { padding: 12px 16px; }
+    header h1 { font-size:17px; }
+    nav a { padding:8px 12px; font-size:13px; }
+    .message { max-width: 85%; }
+    .profile-wrap, .auth-box { padding: 20px; }
+}
 </style>
 </head>
 <body>
@@ -176,9 +431,11 @@ footer { background:#ec9d42; color:#fff; text-align:center; padding:10px; font-s
 <input type="text" id="searchInput" placeholder="Введите email для поиска...">
 </div>
 <ul class="search-results" id="searchResults"></ul>
-<h3 style="margin-top:15px;">Мои друзья</h3>
+<h3 style="margin-top:16px;">Мои друзья</h3>
 <ul class="friend-list" id="friendList"></ul>
-<button class="btn-primary" id="createGroupBtn" style="margin:15px; padding:12px;">Создать группу</button>
+<div style="padding:16px;">
+<button class="btn-primary" id="createGroupBtn" style="width:100%;padding:13px;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;">Создать группу</button>
+</div>
 </div>
 </div>
 </section>
@@ -212,16 +469,17 @@ footer { background:#ec9d42; color:#fff; text-align:center; padding:10px; font-s
 <div class="profile-wrap">
 <div class="profile-avatar" id="avatarLetter">?</div>
 <div class="profile-tabs">
-<button data-tab="tab-info" class="active">Мой профиль</button>
+<button data-tab="tab-info" class="active">Профиль</button>
 <button data-tab="tab-settings">Настройки</button>
-<button data-tab="tab-danger">Выход и удаление</button>
+<button data-tab="tab-appearance">Оформление</button>
+<button data-tab="tab-danger">Выход</button>
 </div>
 <div class="profile-tab active" id="tab-info">
 <h2>Мой профиль</h2>
-<div class="profile-info-row"><b>Имя:</b> <span id="infoName">—</span></div>
-<div class="profile-info-row"><b>Email:</b> <span id="infoEmail">—</span></div>
-<div class="profile-info-row"><b>UID:</b> <span id="infoUid" style="font-family:monospace;font-size:13px;">—</span></div>
-<div class="profile-info-row"><b>Аккаунт создан:</b> <span id="infoCreated">—</span></div>
+<div class="profile-info-row"><b>Имя</b> <span id="infoName">—</span></div>
+<div class="profile-info-row"><b>Email</b> <span id="infoEmail">—</span></div>
+<div class="profile-info-row"><b>UID</b> <span id="infoUid" style="font-family:monospace;font-size:12px;">—</span></div>
+<div class="profile-info-row"><b>Создан</b> <span id="infoCreated">—</span></div>
 </div>
 <div class="profile-tab" id="tab-settings">
 <h2>Настройки</h2>
@@ -231,8 +489,8 @@ footer { background:#ec9d42; color:#fff; text-align:center; padding:10px; font-s
 </div>
 <button class="btn-primary-sm" id="saveNameBtn">Сохранить имя</button>
 <div class="profile-msg" id="nameMsg"></div>
-<hr style="margin:25px 0;border:none;border-top:1px solid #eee;">
-<h3 style="font-size:16px;margin-bottom:8px;">Смена пароля</h3>
+<hr style="margin:24px 0;border:none;border-top:1px solid var(--border-color);">
+<h3 style="font-size:16px;margin-bottom:10px;">Смена пароля</h3>
 <div class="profile-field">
 <label for="setOldPassword">Текущий пароль</label>
 <input id="setOldPassword" type="password" autocomplete="current-password">
@@ -243,6 +501,16 @@ footer { background:#ec9d42; color:#fff; text-align:center; padding:10px; font-s
 </div>
 <button class="btn-primary-sm" id="changePwdBtn">Сменить пароль</button>
 <div class="profile-msg" id="pwdMsg"></div>
+</div>
+<div class="profile-tab" id="tab-appearance">
+<h2>Оформление</h2>
+<p style="font-size:14px;color:var(--text-muted);">Настройки сохраняются и синхронизируются между устройствами.</p>
+<h3 style="font-size:16px;margin-top:22px;">Тема</h3>
+<div class="theme-grid" id="themeGrid">
+<div class="theme-option" data-theme="light">Светлая</div>
+<div class="theme-option" data-theme="dark">Тёмная</div>
+</div>
+<div class="profile-msg" id="themeMsg"></div>
 </div>
 <div class="profile-tab" id="tab-danger">
 <h2>Выход и удаление</h2>
@@ -270,7 +538,7 @@ footer { background:#ec9d42; color:#fff; text-align:center; padding:10px; font-s
 <label>Название группы</label>
 <input type="text" id="groupNameInput" placeholder="Например: Друзья">
 </div>
-<p style="font-size:14px;color:#666;">Выберите друзей:</p>
+<p style="font-size:14px;color:var(--text-muted);">Выберите друзей:</p>
 <div id="groupFriendList"></div>
 <div class="modal-actions">
 <button class="btn-secondary" id="cancelGroupBtn">Отмена</button>
@@ -310,6 +578,11 @@ window.addEventListener('load', () => {
 const p = document.getElementById('preloader');
 if (p) setTimeout(() => p.classList.add('hidden'), 1200);
 });
+
+function applyTheme(theme) {
+    if (theme === 'dark') document.body.classList.add('theme-dark');
+    else document.body.classList.remove('theme-dark');
+}
 
 (function() {
 const links = document.querySelectorAll('#menu a');
@@ -380,12 +653,19 @@ loginMsg.textContent = '';
 };
 
 async function saveUserProfile(user) {
-await setDoc(doc(db, "users", user.uid), {
+const ref = doc(db, "users", user.uid);
+const snap = await getDoc(ref);
+if (!snap.exists()) {
+await setDoc(ref, {
 uid: user.uid,
 email: user.email,
 displayName: user.displayName || user.email.split('@')[0],
-friends: []
-}, { merge: true });
+friends: [],
+theme: 'light'
+});
+} else {
+await setDoc(ref, { uid: user.uid, email: user.email }, { merge: true });
+}
 }
 
 document.getElementById('registerBtn').onclick = async () => {
@@ -485,6 +765,27 @@ document.getElementById('setDisplayName').value = user.displayName || '';
 document.getElementById('avatarLetter').textContent = (user.displayName || user.email || '?').charAt(0).toUpperCase();
 }
 
+const themeMsg = document.getElementById('themeMsg');
+function highlightThemeUI(theme) {
+document.querySelectorAll('.theme-option').forEach(el => {
+el.classList.toggle('selected', el.dataset.theme === theme);
+});
+}
+document.querySelectorAll('.theme-option').forEach(el => {
+el.onclick = async () => {
+const theme = el.dataset.theme;
+applyTheme(theme);
+highlightThemeUI(theme);
+if (auth.currentUser) {
+await updateDoc(doc(db, "users", auth.currentUser.uid), { theme });
+currentSettings.theme = theme;
+setMsg(themeMsg, 'Тема сохранена', true);
+}
+};
+});
+
+let currentSettings = { theme: 'light' };
+
 const chatListEl = document.getElementById('chatList');
 const chatHeader = document.getElementById('chatHeader');
 const messagesList = document.getElementById('messagesList');
@@ -517,8 +818,14 @@ chatListEl.innerHTML = '';
 
 async function loadUserData(uid) {
 const d = await getDoc(doc(db, "users", uid));
-if (d.exists()) currentUserData = d.data();
-else currentUserData = { friends: [] };
+if (d.exists()) {
+currentUserData = d.data();
+if (currentUserData.theme) {
+currentSettings.theme = currentUserData.theme;
+applyTheme(currentSettings.theme);
+highlightThemeUI(currentSettings.theme);
+}
+} else currentUserData = { friends: [] };
 }
 
 function listenChats() {
@@ -527,7 +834,7 @@ const q = query(collection(db, "chats"), where("members", "array-contains", auth
 unsubChats = onSnapshot(q, (snap) => {
 chatListEl.innerHTML = '';
 if (snap.empty) {
-chatListEl.innerHTML = '<li style="padding:15px;color:#999;text-align:center;">Нет чатов. Найдите друга в разделе Контакты.</li>';
+chatListEl.innerHTML = '<li style="padding:20px;color:var(--text-muted);text-align:center;font-size:14px;">Нет чатов. Найдите друга в разделе Контакты.</li>';
 return;
 }
 const chats = [];
@@ -541,7 +848,14 @@ if (c.type === 'direct') {
 const otherId = c.members.find(m => m !== auth.currentUser.uid);
 displayName = c.memberNames?.[otherId] || 'Пользователь';
 }
-li.innerHTML = '<div class="chat-name">' + displayName + '</div><div class="chat-preview">' + (c.lastMessage || '') + '</div>';
+const avatar = document.createElement('div');
+avatar.className = 'chat-avatar';
+avatar.textContent = (displayName || '?').charAt(0).toUpperCase();
+const info = document.createElement('div');
+info.className = 'chat-info';
+info.innerHTML = `<div class="chat-name">${displayName}</div><div class="chat-preview">${c.lastMessage || 'Нет сообщений'}</div>`;
+li.appendChild(avatar);
+li.appendChild(info);
 li.onclick = () => openChat(c.id, c);
 chatListEl.appendChild(li);
 });
@@ -559,7 +873,19 @@ if (chatData.type === 'direct') {
 const otherId = chatData.members.find(m => m !== auth.currentUser.uid);
 displayName = chatData.memberNames?.[otherId] || 'Пользователь';
 }
-chatHeader.innerHTML = '<span>' + displayName + '</span><span class="chat-sub">' + (chatData.type === 'group' ? 'Группа' : 'Личный чат') + '</span>';
+
+const left = document.createElement('div');
+left.className = 'chat-header-left';
+const avatar = document.createElement('div');
+avatar.className = 'group-avatar';
+avatar.textContent = (displayName || '?').charAt(0).toUpperCase();
+left.appendChild(avatar);
+const titleBlock = document.createElement('div');
+titleBlock.className = 'title-block';
+titleBlock.innerHTML = `<div class="title">${displayName}</div><div class="chat-sub">${chatData.type === 'group' ? 'Группа' : 'Личный чат'}</div>`;
+left.appendChild(titleBlock);
+chatHeader.innerHTML = '';
+chatHeader.appendChild(left);
 
 messageInput.disabled = false;
 sendBtn.disabled = false;
@@ -570,7 +896,7 @@ const q = query(collection(db, "chats", chatId, "messages"), orderBy("createdAt"
 unsubMessages = onSnapshot(q, (snap) => {
 messagesList.innerHTML = '';
 if (snap.empty) {
-messagesList.innerHTML = '<div style="text-align:center;color:#999;padding:20px;">Сообщений пока нет</div>';
+messagesList.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:30px;font-size:14px;">Сообщений пока нет</div>';
 return;
 }
 snap.forEach(d => {
@@ -613,8 +939,9 @@ const chatRef = doc(db, "chats", chatId);
 const snap = await getDoc(chatRef);
 if (!snap.exists()) {
 const otherSnap = await getDoc(doc(db, "users", otherUid));
+const mySnap = await getDoc(doc(db, "users", auth.currentUser.uid));
 const otherName = otherSnap.exists() ? (otherSnap.data().displayName || otherSnap.data().email) : 'Пользователь';
-const myName = auth.currentUser.displayName || auth.currentUser.email;
+const myName = mySnap.exists() ? (mySnap.data().displayName || mySnap.data().email) : auth.currentUser.email;
 await setDoc(chatRef, {
 type: 'direct', members: ids,
 memberNames: { [auth.currentUser.uid]: myName, [otherUid]: otherName },
@@ -631,7 +958,7 @@ if (!email.trim()) return;
 const q = query(collection(db, "users"), where("email", "==", email.trim().toLowerCase()));
 const snap = await getDocs(q);
 if (snap.empty) {
-resultsEl.innerHTML = '<li style="padding:12px;color:#999;">Не найдено</li>';
+resultsEl.innerHTML = '<li style="padding:14px;color:var(--text-muted);font-size:14px;">Не найдено</li>';
 return;
 }
 snap.forEach(d => {
@@ -640,15 +967,27 @@ if (u.uid === auth.currentUser.uid) return;
 const li = document.createElement('li');
 li.className = 'search-result';
 const isFriend = currentUserData?.friends?.includes(u.uid);
-li.innerHTML = '<div class="info"><div>' + (u.displayName || 'Без имени') + '</div><div class="email">' + u.email + '</div></div>' +
-'<button ' + (isFriend ? 'disabled' : '') + '>' + (isFriend ? 'В друзьях' : 'Добавить') + '</button>';
-li.querySelector('button').onclick = async () => {
+const info = document.createElement('div');
+info.className = 'info';
+const mini = document.createElement('div');
+mini.className = 'mini-avatar';
+mini.textContent = (u.displayName || u.email || '?').charAt(0).toUpperCase();
+info.appendChild(mini);
+const textBlock = document.createElement('div');
+textBlock.innerHTML = `<div style="font-weight:600;">${u.displayName || 'Без имени'}</div><div class="email">${u.email}</div>`;
+info.appendChild(textBlock);
+li.appendChild(info);
+const btn = document.createElement('button');
+btn.textContent = isFriend ? 'В друзьях' : 'Добавить';
+btn.disabled = isFriend;
+btn.onclick = async () => {
 await updateDoc(doc(db, "users", auth.currentUser.uid), { friends: arrayUnion(u.uid) });
 await updateDoc(doc(db, "users", u.uid), { friends: arrayUnion(auth.currentUser.uid) });
 await loadUserData(auth.currentUser.uid);
 loadFriends();
 startDirectChat(u.uid);
 };
+li.appendChild(btn);
 resultsEl.appendChild(li);
 });
 }
@@ -657,41 +996,50 @@ document.getElementById('searchInput').addEventListener('input', e => {
 searchUsers(e.target.value);
 });
 
-function loadFriends() {
+async function loadFriends() {
 const listEl = document.getElementById('friendList');
 if (!currentUserData?.friends?.length) {
-listEl.innerHTML = '<li style="padding:12px;color:#999;">Пока нет друзей</li>';
+listEl.innerHTML = '<li style="padding:14px;color:var(--text-muted);font-size:14px;">Пока нет друзей</li>';
 return;
 }
 listEl.innerHTML = '';
-currentUserData.friends.forEach(async uid => {
+for (const uid of currentUserData.friends) {
 const d = await getDoc(doc(db, "users", uid));
-if (!d.exists()) return;
+if (!d.exists()) continue;
 const u = d.data();
 const li = document.createElement('li');
 li.className = 'friend-item';
-li.innerHTML = '<div><div class="name">' + (u.displayName || 'Без имени') + '</div><div class="email">' + u.email + '</div></div>';
+const left = document.createElement('div');
+left.className = 'left';
+const av = document.createElement('div');
+av.className = 'mini-avatar';
+av.textContent = (u.displayName || u.email || '?').charAt(0).toUpperCase();
+left.appendChild(av);
+const info = document.createElement('div');
+info.innerHTML = `<div class="name">${u.displayName || 'Без имени'}</div><div class="email">${u.email}</div>`;
+left.appendChild(info);
+li.appendChild(left);
 li.onclick = () => startDirectChat(uid);
 listEl.appendChild(li);
-});
+}
 }
 
 const groupModal = document.getElementById('groupModal');
-document.getElementById('createGroupBtn').onclick = () => {
+document.getElementById('createGroupBtn').onclick = async () => {
 const fl = document.getElementById('groupFriendList');
 fl.innerHTML = '';
 if (!currentUserData?.friends?.length) {
-fl.innerHTML = '<p style="color:#999;">Сначала добавьте друзей</p>';
+fl.innerHTML = '<p style="color:var(--text-muted);">Сначала добавьте друзей</p>';
 } else {
-currentUserData.friends.forEach(async uid => {
+for (const uid of currentUserData.friends) {
 const d = await getDoc(doc(db, "users", uid));
-if (!d.exists()) return;
+if (!d.exists()) continue;
 const u = d.data();
 const label = document.createElement('label');
 label.className = 'friend-check';
-label.innerHTML = '<input type="checkbox" value="' + uid + '"> ' + (u.displayName || u.email);
+label.innerHTML = `<input type="checkbox" value="${uid}"> ${u.displayName || u.email}`;
 fl.appendChild(label);
-});
+}
 }
 groupModal.classList.add('active');
 };
@@ -711,6 +1059,7 @@ if (d.exists()) memberNames[uid] = d.data().displayName || d.data().email;
 }
 const ref = await addDoc(collection(db, "chats"), {
 type: 'group', name, members: memberIds, memberNames,
+adminId: auth.currentUser.uid,
 lastMessage: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp()
 });
 groupModal.classList.remove('active');
@@ -746,6 +1095,8 @@ if (unsubChats) { unsubChats(); unsubChats = null; }
 if (unsubMessages) { unsubMessages(); unsubMessages = null; }
 chatView.style.display = 'none';
 emptyChat.style.display = 'flex';
+applyTheme('light');
+highlightThemeUI('light');
 const cur = (window.location.hash || '#chats').replace('#', '');
 if (cur === 'profile' || cur === 'contacts') document.querySelector('#menu a[data-page="chats"]').click();
 }
