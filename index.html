@@ -6,69 +6,115 @@
         <title>fire syte</title>
         <link rel="icon" href="fireicon.png" type="image/png">
         <style>
-            /* --- Стили прелоадера и анимаций (без изменений) --- */
             #preloader {
-                position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-                z-index: 9999; display: flex; align-items: center; justify-content: center;
-                background: linear-gradient(135deg, #ff0000, #ff8c00, #ffd700, #ff4500, #ff0000);
-                background-size: 400% 400%; animation: gradientShift 3s ease infinite;
-                transition: opacity 0.6s ease, visibility 0.6s ease;
-            }
-            #preloader.hidden { opacity: 0; visibility: hidden; }
-            @keyframes gradientShift {
-                0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; }
-            }
-            .fire-text {
-                font-family: Arial, Helvetica, sans-serif; font-size: clamp(60px, 15vw, 150px);
-                font-weight: bold; text-transform: uppercase; letter-spacing: 10px;
-                background: linear-gradient(90deg, #ffffff, #ffe066, #ff4e4e, #ff8c00, #ffffff);
-                background-size: 300% auto; -webkit-background-clip: text; background-clip: text;
-                color: transparent; -webkit-text-fill-color: transparent;
-                animation: textShimmer 2.5s linear infinite;
-                filter: drop-shadow(0 0 20px rgba(255, 200, 0, 0.7));
-                text-align: center; padding: 0 20px;
-            }
-            @keyframes textShimmer { to { background-position: 300% center; } }
-
-            /* --- Общие стили страницы --- */
-            body { font-family: Arial, Helvetica, sans-serif; line-height: 1.6; color: #333; background-color: #f4f4f4; margin: 0; }
-            header { background-color: #ec9d42; color: white; padding: 20px; text-align: center; }
-            nav { background-color: #ff4e4e; padding: 10px; text-align: center; }
-            nav a {
-                color: white; text-decoration: none; margin: 0 15px; padding: 6px 12px;
-                border-radius: 4px; display: inline-block; transition: background-color 0.25s ease; cursor: pointer;
-            }
-            nav a:hover { background-color: rgba(255, 255, 255, 0.2); text-decoration: underline; }
-            nav a.active { background-color: white; color: #ff4e4e; font-weight: bold; }
-            main { max-width: 1000px; margin: 20px auto; padding: 20px; background-color: white; border-radius: 5px; min-height: 200px; }
-            h2 { color: #ff4e4e; }
-            footer { background-color: #ec9d42; color: white; text-align: center; padding: 15px; margin-top: 20px; }
-            .page { display: none; animation: fadeIn 0.35s ease; }
-            .page.active { display: block; }
-            @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-
-            /* --- Стили для Linux VM (unkernel) --- */
-            #linux-vm-container {
-                width: 100%;
-                height: 600px; /* Высота рабочего стола */
-                border: 1px solid #ccc;
-                border-radius: 6px;
-                overflow: hidden;
-                background: #000;
-            }
-            #linux-vm-container iframe {
+                position: fixed;
+                top: 0;
+                left: 0;
                 width: 100%;
                 height: 100%;
-                border: none;
+                z-index: 9999;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: linear-gradient(135deg, #ff0000, #ff8c00, #ffd700, #ff4500, #ff0000);
+                background-size: 400% 400%;
+                animation: gradientShift 3s ease infinite;
+                transition: opacity 0.6s ease, visibility 0.6s ease;
+            }
+            #preloader.hidden {
+                opacity: 0;
+                visibility: hidden;
+            }
+            @keyframes gradientShift {
+                0%   { background-position: 0% 50%; }
+                50%  { background-position: 100% 50%; }
+                100% { background-position: 0% 50%; }
+            }
+            .fire-text {
+                font-family: Arial, Helvetica, sans-serif;
+                font-size: clamp(60px, 15vw, 150px);
+                font-weight: bold;
+                text-transform: uppercase;
+                letter-spacing: 10px;
+                background: linear-gradient(90deg, #ffffff, #ffe066, #ff4e4e, #ff8c00, #ffffff);
+                background-size: 300% auto;
+                -webkit-background-clip: text;
+                background-clip: text;
+                color: transparent;
+                -webkit-text-fill-color: transparent;
+                animation: textShimmer 2.5s linear infinite;
+                filter: drop-shadow(0 0 20px rgba(255, 200, 0, 0.7));
+                text-align: center;
+                padding: 0 20px;
+            }
+            @keyframes textShimmer {
+                to { background-position: 300% center; }
+            }
+            body {
+                font-family: Arial, Helvetica, sans-serif;
+                line-height: 1.6;
+                color: #333;
+                background-color: #f4f4f4;
+                margin: 0;
+            }
+            header {
+                background-color: #ec9d42;
+                color: white;
+                padding: 20px;
+                text-align: center;
+            }
+            nav {
+                background-color: #ff4e4e;
+                padding: 10px;
+                text-align: center;
+            }
+            nav a {
+                color: white;
+                text-decoration: none;
+                margin: 0 15px;
+                padding: 6px 12px;
+                border-radius: 4px;
+                display: inline-block;
+                transition: background-color 0.25s ease;
+                cursor: pointer;
+            }
+            nav a:hover {
+                background-color: rgba(255, 255, 255, 0.2);
+                text-decoration: underline;
+            }
+            nav a.active {
+                background-color: white;
+                color: #ff4e4e;
+                font-weight: bold;
+            }
+            main {
+                max-width: 800px;
+                margin: 20px auto;
+                padding: 20px;
+                background-color: white;
+                border-radius: 5px;
+                min-height: 200px;
+            }
+            h2 {
+                color: #ff4e4e;
+            }
+            footer {
+                background-color: #ec9d42;
+                color: white;
+                text-align: center;
+                padding: 15px;
+                margin-top: 20px;
+            }
+            .page {
+                display: none;
+                animation: fadeIn 0.35s ease;
+            }
+            .page.active {
                 display: block;
             }
-            .linux-note {
-                background: #e8f4fd;
-                border-left: 4px solid #2196F3;
-                padding: 10px 15px;
-                margin-bottom: 15px;
-                border-radius: 4px;
-                font-size: 14px;
+            @keyframes fadeIn {
+                from { opacity: 0; transform: translateY(8px); }
+                to   { opacity: 1; transform: translateY(0); }
             }
         </style>
     </head>
@@ -84,7 +130,7 @@
 
         <nav id="menu">
             <a href="#home"     data-page="home">Главная</a>
-            <a href="#linux"    data-page="linux">Linux (Desktop)</a>
+            <a href="#about"    data-page="about">О нас</a>
             <a href="#services" data-page="services">Услуги</a>
         </nav>
 
@@ -95,15 +141,10 @@
                 <p>Это главная страница сайта. Выберите раздел в меню выше.</p>
             </section>
 
-            <section id="linux" class="page">
-                <h2>Linux с графическим интерфейсом</h2>
-                <div class="linux-note">
-                    ⚠️ Загружается полноценный рабочий стол Linux (unkernel) через iframe. Первый запуск может занять несколько секунд, так как загружается около 10 МБ данных. Требуется современный браузер (Chrome, Firefox, Edge, Safari последних версий).
-                </div>
-                <div id="linux-vm-container">
-                    <!-- Загружаем официальную демо-версию unkernel -->
-                    <iframe src="https://unkernel.dev/" title="Linux VM (unkernel)"></iframe>
-                </div>
+            <section id="about" class="page">
+                <h2>О нас</h2>
+                <p>Тут пока ничего нет</p>
+                <p>Но мы обязательно что-нибудь добавим позже.</p>
             </section>
 
             <section id="services" class="page">
@@ -121,7 +162,6 @@
         </footer>
 
         <script>
-            // Прелоадер
             window.addEventListener('load', function () {
                 var preloader = document.getElementById('preloader');
                 if (!preloader) return;
@@ -130,7 +170,6 @@
                 }, 1200);
             });
 
-            // Переключение вкладок
             (function () {
                 var links = document.querySelectorAll('#menu a');
                 var pages = document.querySelectorAll('.page');
