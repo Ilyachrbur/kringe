@@ -655,16 +655,19 @@ loginMsg.textContent = '';
 async function saveUserProfile(user) {
 const ref = doc(db, "users", user.uid);
 const snap = await getDoc(ref);
+const emailLower = (user.email || '').toLowerCase();
 if (!snap.exists()) {
 await setDoc(ref, {
 uid: user.uid,
-email: user.email,
-displayName: user.displayName || user.email.split('@')[0],
+email: emailLower,
+emailLower: emailLower,
+displayName: user.displayName || emailLower.split('@')[0],
 friends: [],
 theme: 'light'
 });
 } else {
-await setDoc(ref, { uid: user.uid, email: user.email }, { merge: true });
+// Миграция старых записей: обновляем email на нижний регистр
+await setDoc(ref, { uid: user.uid, email: emailLower, emailLower: emailLower }, { merge: true });
 }
 }
 
@@ -683,6 +686,7 @@ document.getElementById('loginEmail').value = email;
 let m = 'Ошибка';
 if (err.code === 'auth/email-already-in-use') m = 'Email уже зарегистрирован';
 else if (err.code === 'auth/weak-password') m = 'Слабый пароль';
+else if (err.code === 'auth/invalid-email') m = 'Некорректный email';
 setMsg(registerMsg, m, false);
 }
 };
@@ -951,19 +955,35 @@ lastMessage: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp()
 openChat(chatId, (await getDoc(chatRef)).data());
 }
 
-async function searchUsers(email) {
+// ===== ИСПРАВЛЕННЫЙ ПОИСК =====
+async function searchUsers(rawEmail) {
 const resultsEl = document.getElementById('searchResults');
-resultsEl.innerHTML = '';
-if (!email.trim()) return;
-const q = query(collection(db, "users"), where("email", "==", email.trim().toLowerCase()));
-const snap = await getDocs(q);
+const email = (rawEmail || '').trim().toLowerCase();
+
+if (!email) { resultsEl.innerHTML = ''; return; }
+
+resultsEl.innerHTML = '<li style="padding:14px;color:var(--text-muted);font-size:14px;">Поиск…</li>';
+
+try {
+// Ищем по нормализованному полю emailLower
+let snap = await getDocs(query(collection(db, "users"), where("emailLower", "==", email)));
+
+// Фолбэк для старых записей, где emailLower ещё нет
+if (snap.empty) {
+snap = await getDocs(query(collection(db, "users"), where("email", "==", email)));
+}
+
 if (snap.empty) {
 resultsEl.innerHTML = '<li style="padding:14px;color:var(--text-muted);font-size:14px;">Не найдено</li>';
 return;
 }
+
+resultsEl.innerHTML = '';
+let found = 0;
 snap.forEach(d => {
 const u = d.data();
 if (u.uid === auth.currentUser.uid) return;
+found++;
 const li = document.createElement('li');
 li.className = 'search-result';
 const isFriend = currentUserData?.friends?.includes(u.uid);
@@ -981,19 +1001,40 @@ const btn = document.createElement('button');
 btn.textContent = isFriend ? 'В друзьях' : 'Добавить';
 btn.disabled = isFriend;
 btn.onclick = async () => {
+btn.disabled = true;
+btn.textContent = 'Добавляю…';
+try {
 await updateDoc(doc(db, "users", auth.currentUser.uid), { friends: arrayUnion(u.uid) });
 await updateDoc(doc(db, "users", u.uid), { friends: arrayUnion(auth.currentUser.uid) });
 await loadUserData(auth.currentUser.uid);
 loadFriends();
-startDirectChat(u.uid);
+await startDirectChat(u.uid);
+document.querySelector('#menu a[data-page="chats"]').click();
+} catch (e) {
+console.error(e);
+alert('Не удалось добавить в друзья: ' + e.message);
+btn.disabled = false;
+btn.textContent = 'Добавить';
+}
 };
 li.appendChild(btn);
 resultsEl.appendChild(li);
 });
+if (found === 0) {
+resultsEl.innerHTML = '<li style="padding:14px;color:var(--text-muted);font-size:14px;">Это вы</li>';
+}
+} catch (err) {
+console.error('searchUsers error:', err);
+resultsEl.innerHTML = '<li style="padding:14px;color:#dc2626;font-size:13px;">Ошибка поиска: ' + err.message + '</li>';
+}
 }
 
+// Debounce для поиска
+let searchTimer = null;
 document.getElementById('searchInput').addEventListener('input', e => {
-searchUsers(e.target.value);
+clearTimeout(searchTimer);
+const val = e.target.value;
+searchTimer = setTimeout(() => searchUsers(val), 300);
 });
 
 async function loadFriends() {
