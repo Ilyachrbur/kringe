@@ -428,7 +428,9 @@ footer {
 <div class="sidebar" style="width:100%;">
 <h3>Поиск пользователей</h3>
 <div class="search-box">
-<input type="text" id="searchInput" placeholder="Введите email для поиска...">
+<input type="text" id="searchInput" placeholder="Введите email друга...">
+<button id="addFriendBtn" class="btn-primary" style="width:100%;margin-top:10px;padding:11px;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;">+ Добавить друга</button>
+<div id="addFriendMsg" class="profile-msg" style="margin-top:8px;"></div>
 </div>
 <ul class="search-results" id="searchResults"></ul>
 <h3 style="margin-top:16px;">Мои друзья</h3>
@@ -955,7 +957,7 @@ lastMessage: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp()
 openChat(chatId, (await getDoc(chatRef)).data());
 }
 
-// ===== ИСПРАВЛЕННЫЙ ПОИСК =====
+// ===== ПОИСК ПОЛЬЗОВАТЕЛЕЙ =====
 async function searchUsers(rawEmail) {
 const resultsEl = document.getElementById('searchResults');
 const email = (rawEmail || '').trim().toLowerCase();
@@ -1036,6 +1038,91 @@ clearTimeout(searchTimer);
 const val = e.target.value;
 searchTimer = setTimeout(() => searchUsers(val), 300);
 });
+
+// ===== КНОПКА "ДОБАВИТЬ ДРУГА" =====
+document.getElementById('addFriendBtn').onclick = async () => {
+    const msgEl = document.getElementById('addFriendMsg');
+    const btn = document.getElementById('addFriendBtn');
+    const email = document.getElementById('searchInput').value.trim().toLowerCase();
+
+    function show(text, ok) {
+        msgEl.textContent = text;
+        msgEl.className = 'profile-msg ' + (ok ? 'ok' : 'error');
+    }
+
+    if (!email) return show('Введите email друга', false);
+    if (!auth.currentUser) return show('Сначала войдите в аккаунт', false);
+    if (email === (auth.currentUser.email || '').toLowerCase()) {
+        return show('Это ваш собственный email', false);
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Ищу…';
+    show('', true);
+
+    try {
+        // Ищем пользователя по emailLower (фолбэк на email для старых записей)
+        let snap = await getDocs(query(collection(db, "users"), where("emailLower", "==", email)));
+        if (snap.empty) {
+            snap = await getDocs(query(collection(db, "users"), where("email", "==", email)));
+        }
+
+        if (snap.empty) {
+            show('Пользователь с таким email не найден', false);
+            return;
+        }
+
+        const targetDoc = snap.docs[0];
+        const target = targetDoc.data();
+
+        if (target.uid === auth.currentUser.uid) {
+            show('Это вы', false);
+            return;
+        }
+
+        // Уже в друзьях?
+        if (currentUserData?.friends?.includes(target.uid)) {
+            show('Этот пользователь уже у вас в друзьях', false);
+            // на всякий случай откроем чат
+            await startDirectChat(target.uid);
+            document.querySelector('#menu a[data-page="chats"]').click();
+            return;
+        }
+
+        // Добавляем в друзья в обе стороны (взаимно)
+        await updateDoc(doc(db, "users", auth.currentUser.uid), {
+            friends: arrayUnion(target.uid)
+        });
+        await updateDoc(doc(db, "users", target.uid), {
+            friends: arrayUnion(auth.currentUser.uid)
+        });
+
+        // Обновляем локальные данные и список друзей
+        await loadUserData(auth.currentUser.uid);
+        await loadFriends();
+
+        // Создаём (или открываем) личный чат
+        await startDirectChat(target.uid);
+
+        show('Друг добавлен: ' + (target.displayName || target.email), true);
+
+        // Очистим поиск и переключимся на чаты
+        document.getElementById('searchInput').value = '';
+        document.getElementById('searchResults').innerHTML = '';
+        document.querySelector('#menu a[data-page="chats"]').click();
+
+    } catch (err) {
+        console.error('addFriend error:', err);
+        let m = 'Ошибка: ' + err.message;
+        if (err.code === 'permission-denied') {
+            m = 'Нет прав на запись в Firestore. Проверьте правила.';
+        }
+        show(m, false);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '+ Добавить друга';
+    }
+};
 
 async function loadFriends() {
 const listEl = document.getElementById('friendList');
