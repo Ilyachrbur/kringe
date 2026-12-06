@@ -362,6 +362,65 @@ body.theme-dark .danger-zone h4 { color:#fca5a5; }
 .theme-option:hover { border-color: var(--accent); }
 .theme-option.selected { border-color: var(--accent); background: var(--bg-surface-alt); }
 
+/* === Превью ссылок и медиа в сообщениях === */
+.message .text a { color: inherit; text-decoration: underline; word-break: break-all; }
+.message.own .text a { color: #fff; }
+.message .media-preview {
+    margin-top: 8px;
+    border-radius: 10px;
+    overflow: hidden;
+    max-width: 100%;
+    background: rgba(0,0,0,.05);
+    display: block;
+}
+.message .media-preview img {
+    display: block;
+    max-width: 100%;
+    max-height: 320px;
+    width: auto;
+    height: auto;
+    object-fit: cover;
+    cursor: pointer;
+}
+.message .media-preview video {
+    display: block;
+    max-width: 100%;
+    max-height: 320px;
+    border-radius: 10px;
+    background: #000;
+}
+.message .media-preview iframe {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border: 0;
+    border-radius: 10px;
+}
+.message .media-preview .media-fallback {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    font-size: 13px;
+    text-decoration: none;
+    color: inherit;
+    background: rgba(0,0,0,.06);
+    border-radius: 10px;
+    word-break: break-all;
+}
+.message.own .media-preview .media-fallback { background: rgba(255,255,255,.15); color: #fff; }
+.message .media-preview .media-fallback .ico { font-size: 20px; flex-shrink: 0; }
+
+/* Лёгкий лайтбокс при клике на картинку */
+#lightbox {
+    position: fixed; inset: 0; z-index: 5000;
+    background: rgba(0,0,0,.85);
+    display: none; align-items: center; justify-content: center;
+    padding: 20px; cursor: zoom-out;
+}
+#lightbox.active { display: flex; }
+#lightbox img { max-width: 95vw; max-height: 95vh; border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+
 footer {
     background: var(--header-bg); color: var(--text-muted); text-align:center;
     padding:12px; font-size:13px; border-top:1px solid var(--border-color);
@@ -548,6 +607,8 @@ footer {
 </div>
 </div>
 </div>
+
+<div id="lightbox"><img id="lightboxImg" alt=""></div>
 
 <footer>Fire Messenger 2026</footer>
 
@@ -911,7 +972,9 @@ const el = document.createElement('div');
 const isOwn = m.senderId === auth.currentUser.uid;
 el.className = 'message ' + (isOwn ? 'own' : 'other');
 const time = m.createdAt ? new Date(m.createdAt.toDate()).toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit'}) : '';
-el.innerHTML = '<div class="sender">' + (m.senderName || 'Аноним') + '</div><div class="text">' + m.text + '</div><div class="time">' + time + '</div>';
+el.innerHTML = '<div class="sender">' + escapeHtml(m.senderName || 'Аноним') + '</div>'
+             + '<div class="text">' + linkifyAndMedia(m.text) + '</div>'
+             + '<div class="time">' + time + '</div>';
 messagesList.appendChild(el);
 });
 messagesList.scrollTop = messagesList.scrollHeight;
@@ -957,6 +1020,88 @@ lastMessage: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp()
 openChat(chatId, (await getDoc(chatRef)).data());
 }
 
+// ===== РАСПОЗНАВАНИЕ ССЫЛОК И МЕДИА =====
+const IMG_EXT = /\.(png|jpe?g|gif|webp|bmp|svg|avif)(\?.*)?$/i;
+const VID_EXT = /\.(mp4|webm|ogg|ogv|mov|m4v)(\?.*)?$/i;
+
+function escapeHtml(s) {
+    return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+// Возвращает embed-URL для известных видеохостингов или null
+function getVideoEmbed(url) {
+    try {
+        const u = new URL(url);
+        const host = u.hostname.replace(/^www\./, '');
+        // YouTube
+        if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtu.be') {
+            let id = null;
+            if (host === 'youtu.be') id = u.pathname.slice(1);
+            else if (u.searchParams.get('v')) id = u.searchParams.get('v');
+            else if (u.pathname.startsWith('/shorts/')) id = u.pathname.split('/')[2];
+            else if (u.pathname.startsWith('/embed/')) id = u.pathname.split('/')[2];
+            if (id) return 'https://www.youtube.com/embed/' + encodeURIComponent(id);
+        }
+        // Vimeo
+        if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+            const id = u.pathname.split('/').filter(Boolean)[0];
+            if (id && /^\d+$/.test(id)) return 'https://player.vimeo.com/video/' + id;
+        }
+    } catch (_) {}
+    return null;
+}
+
+// Превращает текст с URL в безопасный HTML с миниатюрами
+function linkifyAndMedia(rawText) {
+    const text = String(rawText || '');
+    const urlRe = /((?:https?:\/\/|www\.)[^\s<>"']+)/gi;
+    let out = '';
+    let last = 0;
+    let m;
+    while ((m = urlRe.exec(text)) !== null) {
+        out += escapeHtml(text.slice(last, m.index)).replace(/\n/g, '<br>');
+        let rawUrl = m[0];
+        const trailing = rawUrl.match(/[.,;:!?)\]]+$/);
+        if (trailing) rawUrl = rawUrl.slice(0, -trailing[0].length);
+        const href = /^https?:\/\//i.test(rawUrl) ? rawUrl : 'https://' + rawUrl;
+
+        // 1) Прямая картинка
+        if (IMG_EXT.test(rawUrl)) {
+            out += '<a class="media-preview" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">'
+                 + '<img src="' + escapeHtml(href) + '" alt="image" loading="lazy" onerror="this.parentNode.innerHTML=\'<span class=&quot;media-fallback&quot;><span class=&quot;ico&quot;>🖼️</span>' + escapeHtml(href) + '</span>\'">'
+                 + '</a>';
+        }
+        // 2) Прямое видео
+        else if (VID_EXT.test(rawUrl)) {
+            out += '<div class="media-preview">'
+                 + '<video src="' + escapeHtml(href) + '" controls preload="metadata"></video>'
+                 + '</div>';
+        }
+        // 3) YouTube / Vimeo — embed
+        else {
+            const embed = getVideoEmbed(href);
+            if (embed) {
+                out += '<div class="media-preview">'
+                     + '<iframe src="' + escapeHtml(embed) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>'
+                     + '</div>';
+            } else {
+                // 4) Обычная ссылка
+                out += '<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(rawUrl) + '</a>';
+            }
+        }
+
+        if (trailing) out += escapeHtml(trailing[0]);
+        last = m.index + m[0].length;
+    }
+    out += escapeHtml(text.slice(last)).replace(/\n/g, '<br>');
+    return out;
+}
+
 // ===== ПОИСК ПОЛЬЗОВАТЕЛЕЙ =====
 async function searchUsers(rawEmail) {
 const resultsEl = document.getElementById('searchResults');
@@ -967,10 +1112,7 @@ if (!email) { resultsEl.innerHTML = ''; return; }
 resultsEl.innerHTML = '<li style="padding:14px;color:var(--text-muted);font-size:14px;">Поиск…</li>';
 
 try {
-// Ищем по нормализованному полю emailLower
 let snap = await getDocs(query(collection(db, "users"), where("emailLower", "==", email)));
-
-// Фолбэк для старых записей, где emailLower ещё нет
 if (snap.empty) {
 snap = await getDocs(query(collection(db, "users"), where("email", "==", email)));
 }
@@ -996,7 +1138,7 @@ mini.className = 'mini-avatar';
 mini.textContent = (u.displayName || u.email || '?').charAt(0).toUpperCase();
 info.appendChild(mini);
 const textBlock = document.createElement('div');
-textBlock.innerHTML = `<div style="font-weight:600;">${u.displayName || 'Без имени'}</div><div class="email">${u.email}</div>`;
+textBlock.innerHTML = `<div style="font-weight:600;">${escapeHtml(u.displayName || 'Без имени')}</div><div class="email">${escapeHtml(u.email || '')}</div>`;
 info.appendChild(textBlock);
 li.appendChild(info);
 const btn = document.createElement('button');
@@ -1027,11 +1169,10 @@ resultsEl.innerHTML = '<li style="padding:14px;color:var(--text-muted);font-size
 }
 } catch (err) {
 console.error('searchUsers error:', err);
-resultsEl.innerHTML = '<li style="padding:14px;color:#dc2626;font-size:13px;">Ошибка поиска: ' + err.message + '</li>';
+resultsEl.innerHTML = '<li style="padding:14px;color:#dc2626;font-size:13px;">Ошибка поиска: ' + escapeHtml(err.message) + '</li>';
 }
 }
 
-// Debounce для поиска
 let searchTimer = null;
 document.getElementById('searchInput').addEventListener('input', e => {
 clearTimeout(searchTimer);
@@ -1061,7 +1202,6 @@ document.getElementById('addFriendBtn').onclick = async () => {
     show('', true);
 
     try {
-        // Ищем пользователя по emailLower (фолбэк на email для старых записей)
         let snap = await getDocs(query(collection(db, "users"), where("emailLower", "==", email)));
         if (snap.empty) {
             snap = await getDocs(query(collection(db, "users"), where("email", "==", email)));
@@ -1080,16 +1220,13 @@ document.getElementById('addFriendBtn').onclick = async () => {
             return;
         }
 
-        // Уже в друзьях?
         if (currentUserData?.friends?.includes(target.uid)) {
             show('Этот пользователь уже у вас в друзьях', false);
-            // на всякий случай откроем чат
             await startDirectChat(target.uid);
             document.querySelector('#menu a[data-page="chats"]').click();
             return;
         }
 
-        // Добавляем в друзья в обе стороны (взаимно)
         await updateDoc(doc(db, "users", auth.currentUser.uid), {
             friends: arrayUnion(target.uid)
         });
@@ -1097,16 +1234,12 @@ document.getElementById('addFriendBtn').onclick = async () => {
             friends: arrayUnion(auth.currentUser.uid)
         });
 
-        // Обновляем локальные данные и список друзей
         await loadUserData(auth.currentUser.uid);
         await loadFriends();
-
-        // Создаём (или открываем) личный чат
         await startDirectChat(target.uid);
 
         show('Друг добавлен: ' + (target.displayName || target.email), true);
 
-        // Очистим поиск и переключимся на чаты
         document.getElementById('searchInput').value = '';
         document.getElementById('searchResults').innerHTML = '';
         document.querySelector('#menu a[data-page="chats"]').click();
@@ -1144,7 +1277,7 @@ av.className = 'mini-avatar';
 av.textContent = (u.displayName || u.email || '?').charAt(0).toUpperCase();
 left.appendChild(av);
 const info = document.createElement('div');
-info.innerHTML = `<div class="name">${u.displayName || 'Без имени'}</div><div class="email">${u.email}</div>`;
+info.innerHTML = `<div class="name">${escapeHtml(u.displayName || 'Без имени')}</div><div class="email">${escapeHtml(u.email || '')}</div>`;
 left.appendChild(info);
 li.appendChild(left);
 li.onclick = () => startDirectChat(uid);
@@ -1165,7 +1298,7 @@ if (!d.exists()) continue;
 const u = d.data();
 const label = document.createElement('label');
 label.className = 'friend-check';
-label.innerHTML = `<input type="checkbox" value="${uid}"> ${u.displayName || u.email}`;
+label.innerHTML = `<input type="checkbox" value="${uid}"> ${escapeHtml(u.displayName || u.email)}`;
 fl.appendChild(label);
 }
 }
@@ -1194,6 +1327,29 @@ groupModal.classList.remove('active');
 document.getElementById('groupNameInput').value = '';
 openChat(ref.id, (await getDoc(ref)).data());
 };
+
+// ===== ЛАЙТБОКС =====
+(function() {
+    const lb = document.getElementById('lightbox');
+    const lbImg = document.getElementById('lightboxImg');
+    messagesList.addEventListener('click', (e) => {
+        const img = e.target.closest('.message .media-preview img');
+        if (!img) return;
+        e.preventDefault();
+        lbImg.src = img.src;
+        lb.classList.add('active');
+    });
+    lb.addEventListener('click', () => {
+        lb.classList.remove('active');
+        lbImg.src = '';
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && lb.classList.contains('active')) {
+            lb.classList.remove('active');
+            lbImg.src = '';
+        }
+    });
+})();
 
 onAuthStateChanged(auth, async (user) => {
 updateChatUI(user);
