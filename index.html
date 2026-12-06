@@ -715,6 +715,7 @@ loginBox.style.display = 'block';
 loginMsg.textContent = '';
 };
 
+// Оптимизация: сохраняем email только в нижнем регистре, удалили дубль emailLower
 async function saveUserProfile(user) {
 const ref = doc(db, "users", user.uid);
 const snap = await getDoc(ref);
@@ -723,14 +724,12 @@ if (!snap.exists()) {
 await setDoc(ref, {
 uid: user.uid,
 email: emailLower,
-emailLower: emailLower,
 displayName: user.displayName || emailLower.split('@')[0],
 friends: [],
 theme: 'light'
 });
 } else {
-// Миграция старых записей: обновляем email на нижний регистр
-await setDoc(ref, { uid: user.uid, email: emailLower, emailLower: emailLower }, { merge: true });
+await setDoc(ref, { uid: user.uid, email: emailLower }, { merge: true });
 }
 }
 
@@ -911,9 +910,11 @@ chats.forEach(c => {
 const li = document.createElement('li');
 li.className = 'chat-item' + (c.id === currentChatId ? ' active' : '');
 let displayName = c.name;
+// Оптимизация: имена больше не хранятся в объекте чата. Берем имя из сессии.
 if (c.type === 'direct') {
 const otherId = c.members.find(m => m !== auth.currentUser.uid);
-displayName = c.memberNames?.[otherId] || 'Пользователь';
+// В локальной сессии может не быть имени собеседника (если это чужой чат), ставим заглушку
+displayName = c.localName || 'Пользователь'; 
 }
 const avatar = document.createElement('div');
 avatar.className = 'chat-avatar';
@@ -938,7 +939,13 @@ chatView.style.display = 'flex';
 let displayName = chatData.name;
 if (chatData.type === 'direct') {
 const otherId = chatData.members.find(m => m !== auth.currentUser.uid);
-displayName = chatData.memberNames?.[otherId] || 'Пользователь';
+// Подтягиваем имя собеседника из базы прямо сейчас (оптимизация хранения)
+const uDoc = await getDoc(doc(db, "users", otherId));
+if (uDoc.exists()) {
+displayName = uDoc.data().displayName || uDoc.data().email;
+} else {
+displayName = 'Пользователь';
+}
 }
 
 const left = document.createElement('div');
@@ -966,18 +973,45 @@ if (snap.empty) {
 messagesList.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:30px;font-size:14px;">Сообщений пока нет</div>';
 return;
 }
+// Асинхронный кеш имен для оптимизации чтения
+const nameCache = {};
+const renderPromises = [];
+
 snap.forEach(d => {
 const m = d.data();
 const el = document.createElement('div');
 const isOwn = m.senderId === auth.currentUser.uid;
 el.className = 'message ' + (isOwn ? 'own' : 'other');
 const time = m.createdAt ? new Date(m.createdAt.toDate()).toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit'}) : '';
-el.innerHTML = '<div class="sender">' + escapeHtml(m.senderName || 'Аноним') + '</div>'
+el.innerHTML = '<div class="sender">...</div>'
              + '<div class="text">' + linkifyAndMedia(m.text) + '</div>'
              + '<div class="time">' + time + '</div>';
 messagesList.appendChild(el);
+
+// Оптимизация: вместо того чтобы хранить имя в каждом сообщении, подтягиваем его из профиля
+const p = (async () => {
+    let sName = 'Аноним';
+    if (isOwn) {
+        sName = auth.currentUser.displayName || auth.currentUser.email;
+    } else {
+        if (nameCache[m.senderId]) {
+            sName = nameCache[m.senderId];
+        } else {
+            const uDoc = await getDoc(doc(db, "users", m.senderId));
+            if (uDoc.exists()) {
+                sName = uDoc.data().displayName || uDoc.data().email;
+                nameCache[m.senderId] = sName;
+            }
+        }
+    }
+    const senderEl = el.querySelector('.sender');
+    if (senderEl) senderEl.textContent = sName;
+})();
+renderPromises.push(p);
 });
-messagesList.scrollTop = messagesList.scrollHeight;
+Promise.all(renderPromises).then(() => {
+    messagesList.scrollTop = messagesList.scrollHeight;
+});
 });
 }
 
@@ -987,12 +1021,15 @@ if (!text || !currentChatId || !auth.currentUser) return;
 messageInput.value = '';
 try {
 await addDoc(collection(db, "chats", currentChatId, "messages"), {
-text, senderId: auth.currentUser.uid,
-senderName: auth.currentUser.displayName || auth.currentUser.email,
+text,
+senderId: auth.currentUser.uid,
 createdAt: serverTimestamp()
 });
+// Обрезаем lastMessage для списка чатов, чтобы не хранить длинные ссылки
+let preview = text;
+if (preview.length > 40) preview = preview.substring(0, 40) + '...';
 await updateDoc(doc(db, "chats", currentChatId), {
-lastMessage: text,
+lastMessage: preview,
 updatedAt: serverTimestamp()
 });
 } catch (e) { console.error(e); alert('Ошибка отправки'); }
@@ -1007,13 +1044,9 @@ const chatId = ids.join('_');
 const chatRef = doc(db, "chats", chatId);
 const snap = await getDoc(chatRef);
 if (!snap.exists()) {
-const otherSnap = await getDoc(doc(db, "users", otherUid));
-const mySnap = await getDoc(doc(db, "users", auth.currentUser.uid));
-const otherName = otherSnap.exists() ? (otherSnap.data().displayName || otherSnap.data().email) : 'Пользователь';
-const myName = mySnap.exists() ? (mySnap.data().displayName || mySnap.data().email) : auth.currentUser.email;
+// Оптимизация: memberNames удален
 await setDoc(chatRef, {
 type: 'direct', members: ids,
-memberNames: { [auth.currentUser.uid]: myName, [otherUid]: otherName },
 lastMessage: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp()
 });
 }
@@ -1033,12 +1066,10 @@ function escapeHtml(s) {
         .replace(/'/g, '&#39;');
 }
 
-// Возвращает embed-URL для известных видеохостингов или null
 function getVideoEmbed(url) {
     try {
         const u = new URL(url);
         const host = u.hostname.replace(/^www\./, '');
-        // YouTube
         if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtu.be') {
             let id = null;
             if (host === 'youtu.be') id = u.pathname.slice(1);
@@ -1047,7 +1078,6 @@ function getVideoEmbed(url) {
             else if (u.pathname.startsWith('/embed/')) id = u.pathname.split('/')[2];
             if (id) return 'https://www.youtube.com/embed/' + encodeURIComponent(id);
         }
-        // Vimeo
         if (host === 'vimeo.com' || host === 'player.vimeo.com') {
             const id = u.pathname.split('/').filter(Boolean)[0];
             if (id && /^\d+$/.test(id)) return 'https://player.vimeo.com/video/' + id;
@@ -1056,7 +1086,6 @@ function getVideoEmbed(url) {
     return null;
 }
 
-// Превращает текст с URL в безопасный HTML с миниатюрами
 function linkifyAndMedia(rawText) {
     const text = String(rawText || '');
     const urlRe = /((?:https?:\/\/|www\.)[^\s<>"']+)/gi;
@@ -1073,22 +1102,18 @@ function linkifyAndMedia(rawText) {
         let hostname = '';
         try { hostname = new URL(href).hostname; } catch(e) {}
         
-        // Известные домены, которые точно отдают картинки, даже без расширения
         const isKnownImageHost = /(?:gstatic\.com|imgur\.com|pinimg\.com|googleusercontent\.com|unsplash\.com|tenor\.com|giphy\.com|discordapp\.net|discordapp\.com)/i.test(hostname);
 
-        // 1) Прямая картинка (по расширению или по домену)
         if (IMG_EXT.test(rawUrl) || isKnownImageHost) {
             out += '<a class="media-preview" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">'
                  + '<img src="' + escapeHtml(href) + '" alt="image" loading="lazy" onerror="this.parentNode.innerHTML=\'<span class=&quot;media-fallback&quot;><span class=&quot;ico&quot;>🖼️</span>' + escapeHtml(href) + '</span>\'">'
                  + '</a>';
         }
-        // 2) Прямое видео
         else if (VID_EXT.test(rawUrl)) {
             out += '<div class="media-preview">'
                  + '<video src="' + escapeHtml(href) + '" controls preload="metadata"></video>'
                  + '</div>';
         }
-        // 3) YouTube / Vimeo — embed
         else {
             const embed = getVideoEmbed(href);
             if (embed) {
@@ -1096,7 +1121,6 @@ function linkifyAndMedia(rawText) {
                      + '<iframe src="' + escapeHtml(embed) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>'
                      + '</div>';
             } else {
-                // 4) Обычная ссылка
                 out += '<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(rawUrl) + '</a>';
             }
         }
@@ -1118,10 +1142,8 @@ if (!email) { resultsEl.innerHTML = ''; return; }
 resultsEl.innerHTML = '<li style="padding:14px;color:var(--text-muted);font-size:14px;">Поиск…</li>';
 
 try {
-let snap = await getDocs(query(collection(db, "users"), where("emailLower", "==", email)));
-if (snap.empty) {
-snap = await getDocs(query(collection(db, "users"), where("email", "==", email)));
-}
+// Оптимизация: поиск по обычному email (он уже сохранен в нижнем регистре)
+let snap = await getDocs(query(collection(db, "users"), where("email", "==", email)));
 
 if (snap.empty) {
 resultsEl.innerHTML = '<li style="padding:14px;color:var(--text-muted);font-size:14px;">Не найдено</li>';
@@ -1208,10 +1230,7 @@ document.getElementById('addFriendBtn').onclick = async () => {
     show('', true);
 
     try {
-        let snap = await getDocs(query(collection(db, "users"), where("emailLower", "==", email)));
-        if (snap.empty) {
-            snap = await getDocs(query(collection(db, "users"), where("email", "==", email)));
-        }
+        let snap = await getDocs(query(collection(db, "users"), where("email", "==", email)));
 
         if (snap.empty) {
             show('Пользователь с таким email не найден', false);
@@ -1318,14 +1337,10 @@ const checked = document.querySelectorAll('#groupFriendList input:checked');
 if (!checked.length) return alert('Выберите хотя бы одного друга');
 const memberIds = [auth.currentUser.uid];
 checked.forEach(c => memberIds.push(c.value));
-const memberNames = { [auth.currentUser.uid]: auth.currentUser.displayName || auth.currentUser.email };
-for (const uid of memberIds) {
-if (uid === auth.currentUser.uid) continue;
-const d = await getDoc(doc(db, "users", uid));
-if (d.exists()) memberNames[uid] = d.data().displayName || d.data().email;
-}
+
+// Оптимизация: memberNames больше не сохраняется
 const ref = await addDoc(collection(db, "chats"), {
-type: 'group', name, members: memberIds, memberNames,
+type: 'group', name, members: memberIds,
 adminId: auth.currentUser.uid,
 lastMessage: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp()
 });
