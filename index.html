@@ -279,7 +279,7 @@ main { flex:1; display:flex; overflow:hidden; padding:16px; max-width:1100px; wi
     position: fixed; z-index: 9999; background: var(--bg-surface);
     border: 1px solid var(--border-color); border-radius: 8px;
     box-shadow: var(--shadow-md); overflow: hidden; display: none; flex-direction: column;
-    min-width: 150px;
+    min-width: 180px;
 }
 .ctx-menu.active { display: flex; }
 .ctx-menu button {
@@ -633,10 +633,16 @@ footer {
 
 <div id="lightbox"><img id="lightboxImg" alt=""></div>
 
-<!-- Контекстное меню -->
+<!-- Контекстное меню сообщений -->
 <div class="ctx-menu" id="ctxMenu">
     <button id="delForMeBtn">Удалить у себя</button>
     <button id="delForAllBtn" class="danger">Удалить у всех</button>
+</div>
+
+<!-- Выпадающее меню чата -->
+<div class="ctx-menu" id="chatMenu">
+    <button id="renameChatBtn">Переименовать контакт</button>
+    <button id="deleteChatBtn" class="danger">Удалить чат</button>
 </div>
 
 <footer>Fire Messenger 2026</footer>
@@ -754,8 +760,9 @@ uid: user.uid,
 email: emailLower,
 displayName: user.displayName || emailLower.split('@')[0],
 friends: [],
-hiddenChats: [], // Для удаления из списка
-deletedMessages: [], // Для удаления сообщений "у себя"
+hiddenChats: [],
+deletedMessages: [],
+customNames: {},
 theme: 'light'
 });
 } else {
@@ -918,12 +925,13 @@ if (d.exists()) {
 currentUserData = d.data();
 if (!currentUserData.hiddenChats) currentUserData.hiddenChats = [];
 if (!currentUserData.deletedMessages) currentUserData.deletedMessages = [];
+if (!currentUserData.customNames) currentUserData.customNames = {};
 if (currentUserData.theme) {
 currentSettings.theme = currentUserData.theme;
 applyTheme(currentSettings.theme);
 highlightThemeUI(currentSettings.theme);
 }
-} else currentUserData = { friends: [], hiddenChats: [], deletedMessages: [] };
+} else currentUserData = { friends: [], hiddenChats: [], deletedMessages: [], customNames: {} };
 }
 
 function listenChats() {
@@ -931,7 +939,6 @@ if (unsubChats) unsubChats();
 const q = query(collection(db, "chats"), where("members", "array-contains", auth.currentUser.uid));
 unsubChats = onSnapshot(q, (snap) => {
 chatListEl.innerHTML = '';
-// Фильтруем скрытые чаты
 const visibleChats = [];
 snap.forEach(d => {
     const c = d.data();
@@ -951,7 +958,8 @@ li.className = 'chat-item' + (c.id === currentChatId ? ' active' : '');
 let displayName = c.name;
 if (c.type === 'direct') {
 const otherId = c.members.find(m => m !== auth.currentUser.uid);
-displayName = c.localName || 'Пользователь'; 
+// Проверяем кастомное имя, иначе дефолтное
+displayName = (currentUserData?.customNames && currentUserData.customNames[otherId]) ? currentUserData.customNames[otherId] : (c.localName || 'Пользователь'); 
 }
 const avatar = document.createElement('div');
 avatar.className = 'chat-avatar';
@@ -974,13 +982,19 @@ emptyChat.style.display = 'none';
 chatView.style.display = 'flex';
 
 let displayName = chatData.name;
+let otherId = null;
 if (chatData.type === 'direct') {
-const otherId = chatData.members.find(m => m !== auth.currentUser.uid);
-const uDoc = await getDoc(doc(db, "users", otherId));
-if (uDoc.exists()) {
-displayName = uDoc.data().displayName || uDoc.data().email;
+otherId = chatData.members.find(m => m !== auth.currentUser.uid);
+// Если есть кастомное имя - берем его. Иначе грузим из базы.
+if (currentUserData?.customNames && currentUserData.customNames[otherId]) {
+    displayName = currentUserData.customNames[otherId];
 } else {
-displayName = 'Пользователь';
+    const uDoc = await getDoc(doc(db, "users", otherId));
+    if (uDoc.exists()) {
+        displayName = uDoc.data().displayName || uDoc.data().email;
+    } else {
+        displayName = 'Пользователь';
+    }
 }
 }
 
@@ -997,30 +1011,20 @@ left.appendChild(titleBlock);
 
 const actions = document.createElement('div');
 actions.className = 'chat-actions';
-actions.innerHTML = `<button id="deleteChatBtn" title="Удалить чат">⋮</button>`;
-left.appendChild(titleBlock); // fix append
-const headerRight = document.createElement('div');
-headerRight.style.display = 'flex';
-headerRight.style.alignItems = 'center';
-headerRight.appendChild(actions);
+actions.innerHTML = `<button id="chatOptionsBtn" title="Опции">⋮</button>`;
 
 chatHeader.innerHTML = '';
 chatHeader.appendChild(left);
-chatHeader.appendChild(headerRight);
+chatHeader.appendChild(actions);
 
-// Логика кнопки "Удалить чат"
-document.getElementById('deleteChatBtn').onclick = async () => {
-    if (!confirm('Удалить этот чат из списка?')) return;
-    try {
-        await updateDoc(doc(db, "users", auth.currentUser.uid), {
-            hiddenChats: arrayUnion(chatId)
-        });
-        await loadUserData(auth.currentUser.uid);
-        currentChatId = null;
-        chatView.style.display = 'none';
-        emptyChat.style.display = 'flex';
-        listenChats(); // Перерисовать список
-    } catch (e) { alert('Ошибка при удалении: ' + e.message); }
+// Обработчик меню "три точки"
+document.getElementById('chatOptionsBtn').onclick = (e) => {
+    e.stopPropagation();
+    const rect = e.target.getBoundingClientRect();
+    const menu = document.getElementById('chatMenu');
+    menu.style.left = Math.min(rect.left, window.innerWidth - 200) + 'px';
+    menu.style.top = (rect.bottom + 5) + 'px';
+    menu.classList.add('active');
 };
 
 messageInput.disabled = false;
@@ -1042,7 +1046,6 @@ snap.forEach(d => {
 const m = d.data();
 const msgId = d.id;
 
-// Фильтруем удаленные у себя
 if (currentUserData?.deletedMessages?.includes(msgId)) return;
 
 const el = document.createElement('div');
@@ -1055,13 +1058,11 @@ el.innerHTML = '<div class="sender">...</div>'
              + '<div class="time">' + time + '</div>';
 messagesList.appendChild(el);
 
-// Привязка контекстного меню (удаление)
 el.addEventListener('contextmenu', (e) => {
     e.preventDefault();
-    if (m.isDeleted) return; // Уже удалено
+    if (m.isDeleted) return;
     showCtxMenu(e.clientX, e.clientY, msgId, isOwn);
 });
-// Для мобилок - долгое нажатие
 let touchTimer;
 el.addEventListener('touchstart', (e) => {
     touchTimer = setTimeout(() => {
@@ -1076,7 +1077,10 @@ const p = (async () => {
     if (isOwn) {
         sName = auth.currentUser.displayName || auth.currentUser.email;
     } else {
-        if (nameCache[m.senderId]) {
+        // Сначала проверяем кастомное имя
+        if (currentUserData?.customNames && currentUserData.customNames[m.senderId]) {
+            sName = currentUserData.customNames[m.senderId];
+        } else if (nameCache[m.senderId]) {
             sName = nameCache[m.senderId];
         } else {
             const uDoc = await getDoc(doc(db, "users", m.senderId));
@@ -1097,7 +1101,15 @@ Promise.all(renderPromises).then(() => {
 });
 }
 
-// Контекстное меню
+// Глобальный клик для закрытия меню
+document.addEventListener('click', (e) => {
+    const ctx = document.getElementById('ctxMenu');
+    const cMenu = document.getElementById('chatMenu');
+    if (!ctx.contains(e.target)) ctx.classList.remove('active');
+    if (!cMenu.contains(e.target) && e.target.id !== 'chatOptionsBtn') cMenu.classList.remove('active');
+});
+
+// Контекстное меню сообщений
 const ctxMenu = document.getElementById('ctxMenu');
 let ctxMsgId = null;
 let ctxIsOwn = false;
@@ -1113,12 +1125,8 @@ function showCtxMenu(x, y, msgId, isOwn) {
     ctxChatId = currentChatId;
 
     const delAll = document.getElementById('delForAllBtn');
-    delAll.style.display = isOwn ? 'block' : 'none'; // Удалить у всех может только автор
+    delAll.style.display = isOwn ? 'block' : 'none';
 }
-
-document.addEventListener('click', (e) => {
-    if (!ctxMenu.contains(e.target)) ctxMenu.classList.remove('active');
-});
 
 document.getElementById('delForMeBtn').onclick = async () => {
     if (!ctxMsgId) return;
@@ -1128,7 +1136,6 @@ document.getElementById('delForMeBtn').onclick = async () => {
             deletedMessages: arrayUnion(ctxMsgId)
         });
         await loadUserData(auth.currentUser.uid);
-        // Перезапускаем подписку на сообщения, чтобы они перерисовались
         openChat(currentChatId, currentChatData);
     } catch (e) { alert('Ошибка: ' + e.message); }
 };
@@ -1142,6 +1149,53 @@ document.getElementById('delForAllBtn').onclick = async () => {
             isDeleted: true
         });
     } catch (e) { alert('Ошибка: ' + e.message); }
+};
+
+// Меню чата (Три точки)
+document.getElementById('renameChatBtn').onclick = async () => {
+    document.getElementById('chatMenu').classList.remove('active');
+    if (!currentChatData) return;
+    
+    if (currentChatData.type === 'group') {
+        return alert('Переименование групп в разработке. Пока можно менять только имена контактов.');
+    }
+
+    const otherId = currentChatData.members.find(m => m !== auth.currentUser.uid);
+    const currentName = (currentUserData.customNames && currentUserData.customNames[otherId]) ? currentUserData.customNames[otherId] : '';
+    
+    const newName = prompt('Введите новое имя для этого контакта (видно только вам):', currentName);
+    if (newName === null) return; // Отмена
+
+    try {
+        const names = currentUserData.customNames || {};
+        if (newName.trim() === '') {
+            delete names[otherId];
+        } else {
+            names[otherId] = newName.trim();
+        }
+        
+        await updateDoc(doc(db, "users", auth.currentUser.uid), { customNames: names });
+        await loadUserData(auth.currentUser.uid);
+        listenChats();
+        openChat(currentChatId, currentChatData);
+    } catch (e) {
+        alert('Ошибка при переименовании: ' + e.message);
+    }
+};
+
+document.getElementById('deleteChatBtn').onclick = async () => {
+    document.getElementById('chatMenu').classList.remove('active');
+    if (!confirm('Удалить этот чат из списка?')) return;
+    try {
+        await updateDoc(doc(db, "users", auth.currentUser.uid), {
+            hiddenChats: arrayUnion(currentChatId)
+        });
+        await loadUserData(auth.currentUser.uid);
+        currentChatId = null;
+        chatView.style.display = 'none';
+        emptyChat.style.display = 'flex';
+        listenChats();
+    } catch (e) { alert('Ошибка при удалении: ' + e.message); }
 };
 
 async function sendMessage() {
@@ -1160,7 +1214,6 @@ await updateDoc(doc(db, "chats", currentChatId), {
 lastMessage: preview,
 updatedAt: serverTimestamp()
 });
-// Если чат был скрыт, возвращаем его
 if (currentUserData?.hiddenChats?.includes(currentChatId)) {
     const newHidden = currentUserData.hiddenChats.filter(id => id !== currentChatId);
     await updateDoc(doc(db, "users", auth.currentUser.uid), { hiddenChats: newHidden });
@@ -1184,7 +1237,6 @@ type: 'direct', members: ids,
 lastMessage: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp()
 });
 } else {
-    // Если чат был скрыт, убираем его из скрытых
     if (currentUserData?.hiddenChats?.includes(chatId)) {
         const newHidden = currentUserData.hiddenChats.filter(id => id !== chatId);
         await updateDoc(doc(db, "users", auth.currentUser.uid), { hiddenChats: newHidden });
