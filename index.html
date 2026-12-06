@@ -1083,7 +1083,6 @@ document.getElementById('chatOptionsBtn').onclick = (e) => {
     e.stopPropagation();
     const rect = e.target.getBoundingClientRect();
     const menu = document.getElementById('chatMenu');
-    // На мобильных корректируем позицию, чтобы меню не уходило за экран
     menu.style.left = Math.min(rect.left, window.innerWidth - 200) + 'px';
     menu.style.top = (rect.bottom + 5) + 'px';
     menu.classList.add('active');
@@ -1091,7 +1090,6 @@ document.getElementById('chatOptionsBtn').onclick = (e) => {
 
 messageInput.disabled = false;
 sendBtn.disabled = false;
-// На мобильных не фокусируемся сразу (чтобы не выезжала клавиатура и не перекрывала чат)
 if (window.innerWidth > 768) messageInput.focus();
 
 if (unsubMessages) unsubMessages();
@@ -1252,7 +1250,6 @@ document.getElementById('deleteChatBtn').onclick = async () => {
         });
         await loadUserData(auth.currentUser.uid);
         
-        // Возврат к списку на мобилках
         const layoutEl = document.getElementById('chatsLayout');
         layoutEl.classList.remove('mobile-chat-open');
         currentChatId = null;
@@ -1325,6 +1322,19 @@ function escapeHtml(s) {
         .replace(/'/g, '&#39;');
 }
 
+// Достаем настоящий URL из редиректов (Google)
+function extractRealUrl(url) {
+    try {
+        const u = new URL(url);
+        // Если это редирект гугла
+        if (u.hostname.includes('google.') && u.pathname === '/goto') {
+            const real = u.searchParams.get('url');
+            if (real) return decodeURIComponent(real);
+        }
+    } catch(e) {}
+    return url;
+}
+
 function getVideoEmbed(url) {
     try {
         const u = new URL(url);
@@ -1351,35 +1361,46 @@ function linkifyAndMedia(rawText) {
     let out = '';
     let last = 0;
     let m;
+    
     while ((m = urlRe.exec(text)) !== null) {
         out += escapeHtml(text.slice(last, m.index)).replace(/\n/g, '<br>');
+        
         let rawUrl = m[0];
         const trailing = rawUrl.match(/[.,;:!?)\]]+$/);
         if (trailing) rawUrl = rawUrl.slice(0, -trailing[0].length);
-        const href = /^https?:\/\//i.test(rawUrl) ? rawUrl : 'https://' + rawUrl;
-
-        let hostname = '';
-        try { hostname = new URL(href).hostname; } catch(e) {}
         
-        const isKnownImageHost = /(?:gstatic\.com|imgur\.com|pinimg\.com|googleusercontent\.com|unsplash\.com|tenor\.com|giphy\.com|discordapp\.net|discordapp\.com)/i.test(hostname);
+        let href = /^https?:\/\//i.test(rawUrl) ? rawUrl : 'https://' + rawUrl;
+        
+        // Расшифровываем ссылку, если это редирект
+        const realHref = extractRealUrl(href);
+        
+        let hostname = '';
+        try { hostname = new URL(realHref).hostname; } catch(e) {}
+        
+        // Известные домены картинок
+        const isKnownImageHost = /(?:gstatic\.com|imgur\.com|pinimg\.com|googleusercontent\.com|unsplash\.com|tenor\.com|giphy\.com|discordapp\.net)/i.test(hostname);
 
-        if (IMG_EXT.test(rawUrl) || isKnownImageHost) {
-            out += '<a class="media-preview" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">'
-                 + '<img src="' + escapeHtml(href) + '" alt="image" loading="lazy" onerror="this.parentNode.innerHTML=\'<span class=&quot;media-fallback&quot;><span class=&quot;ico&quot;>🖼️</span>' + escapeHtml(href) + '</span>\'">'
+        // 1) КАРТИНКИ
+        if (IMG_EXT.test(realHref) || isKnownImageHost) {
+            out += '<a class="media-preview" href="' + escapeHtml(realHref) + '" target="_blank" rel="noopener noreferrer">'
+                 + '<img src="' + escapeHtml(realHref) + '" alt="image" loading="lazy" onerror="this.parentNode.innerHTML=\'<span class=&quot;media-fallback&quot;><span class=&quot;ico&quot;>🖼️</span>' + escapeHtml(realHref) + '</span>\'">'
                  + '</a>';
         }
-        else if (VID_EXT.test(rawUrl)) {
+        // 2) ПРЯМЫЕ ВИДЕОФАЙЛЫ (mp4, webm)
+        else if (VID_EXT.test(realHref)) {
             out += '<div class="media-preview">'
-                 + '<video src="' + escapeHtml(href) + '" controls preload="metadata"></video>'
+                 + '<video src="' + escapeHtml(realHref) + '" controls preload="metadata"></video>'
                  + '</div>';
         }
+        // 3) YOUTUBE / VIMEO (с миниатюрой и плеером)
         else {
-            const embed = getVideoEmbed(href);
+            const embed = getVideoEmbed(realHref);
             if (embed) {
                 out += '<div class="media-preview">'
                      + '<iframe src="' + escapeHtml(embed) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>'
                      + '</div>';
             } else {
+                // 4) Обычные ссылки
                 out += '<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(rawUrl) + '</a>';
             }
         }
