@@ -920,7 +920,7 @@ avatar.className = 'chat-avatar';
 avatar.textContent = (displayName || '?').charAt(0).toUpperCase();
 const info = document.createElement('div');
 info.className = 'chat-info';
-info.innerHTML = `<div class="chat-name">${displayName}</div><div class="chat-preview">${c.lastMessage || 'Нет сообщений'}</div>`;
+info.innerHTML = `<div class="chat-name">${escapeHtml(displayName)}</div><div class="chat-preview">${escapeHtml(c.lastMessage || 'Нет сообщений')}</div>`;
 li.appendChild(avatar);
 li.appendChild(info);
 li.onclick = () => openChat(c.id, c);
@@ -949,7 +949,7 @@ avatar.textContent = (displayName || '?').charAt(0).toUpperCase();
 left.appendChild(avatar);
 const titleBlock = document.createElement('div');
 titleBlock.className = 'title-block';
-titleBlock.innerHTML = `<div class="title">${displayName}</div><div class="chat-sub">${chatData.type === 'group' ? 'Группа' : 'Личный чат'}</div>`;
+titleBlock.innerHTML = `<div class="title">${escapeHtml(displayName)}</div><div class="chat-sub">${chatData.type === 'group' ? 'Группа' : 'Личный чат'}</div>`;
 left.appendChild(titleBlock);
 chatHeader.innerHTML = '';
 chatHeader.appendChild(left);
@@ -1070,8 +1070,14 @@ function linkifyAndMedia(rawText) {
         if (trailing) rawUrl = rawUrl.slice(0, -trailing[0].length);
         const href = /^https?:\/\//i.test(rawUrl) ? rawUrl : 'https://' + rawUrl;
 
-        // 1) Прямая картинка
-        if (IMG_EXT.test(rawUrl)) {
+        let hostname = '';
+        try { hostname = new URL(href).hostname; } catch(e) {}
+        
+        // Известные домены, которые точно отдают картинки, даже без расширения
+        const isKnownImageHost = /(?:gstatic\.com|imgur\.com|pinimg\.com|googleusercontent\.com|unsplash\.com|tenor\.com|giphy\.com|discordapp\.net|discordapp\.com)/i.test(hostname);
+
+        // 1) Прямая картинка (по расширению или по домену)
+        if (IMG_EXT.test(rawUrl) || isKnownImageHost) {
             out += '<a class="media-preview" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">'
                  + '<img src="' + escapeHtml(href) + '" alt="image" loading="lazy" onerror="this.parentNode.innerHTML=\'<span class=&quot;media-fallback&quot;><span class=&quot;ico&quot;>🖼️</span>' + escapeHtml(href) + '</span>\'">'
                  + '</a>';
